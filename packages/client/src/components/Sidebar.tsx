@@ -1,0 +1,150 @@
+import { useState, useEffect } from 'react';
+import { Layers, Image as ImageIcon, Plus, RefreshCw } from 'lucide-react';
+
+interface SidebarProps {
+  vizParams: { min: number; max: number; bands: number[] };
+  setVizParams: (params: any) => void;
+  onSelectImage: (url: string) => void;
+}
+
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+
+export function Sidebar({ vizParams, setVizParams, onSelectImage }: SidebarProps) {
+  const [activeTab, setActiveTab] = useState<'layers' | 'library'>('library');
+  const [images, setImages] = useState<any[]>([]);
+  const [newUrl, setNewUrl] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    fetchImages();
+  }, []);
+
+  const fetchImages = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch(`${API_URL}/images?limit=50`);
+      const data = await res.json();
+      setImages(data);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleAddImage = async () => {
+    if (!newUrl) return;
+    try {
+      await fetch(`${API_URL}/images`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: newUrl, type: 'cog', title: 'User Added' })
+      });
+      setNewUrl('');
+      fetchImages();
+    } catch (e) {
+      alert('Failed to add image');
+    }
+  };
+
+  return (
+    <div style={{ width: '320px', height: '100%', background: '#1a1a1a', color: '#fff', borderRight: '1px solid #333', display: 'flex', flexDirection: 'column' }}>
+      {/* Tabs */}
+      <div style={{ display: 'flex', borderBottom: '1px solid #333' }}>
+        <button 
+          onClick={() => setActiveTab('library')}
+          style={{ flex: 1, padding: '15px', background: activeTab === 'library' ? '#333' : 'transparent', color: '#fff', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+          <ImageIcon size={18} /> Library
+        </button>
+        <button 
+          onClick={() => setActiveTab('layers')}
+          style={{ flex: 1, padding: '15px', background: activeTab === 'layers' ? '#333' : 'transparent', color: '#fff', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+          <Layers size={18} /> Visualize
+        </button>
+      </div>
+
+      <div style={{ flex: 1, overflowY: 'auto', padding: '15px' }}>
+        {activeTab === 'library' ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
+            <div style={{ display: 'flex', gap: '5px' }}>
+              <input 
+                type="text" 
+                placeholder="Paste COG URL..." 
+                value={newUrl}
+                onChange={(e) => setNewUrl(e.target.value)}
+                style={{ flex: 1, padding: '8px', borderRadius: '4px', border: '1px solid #444', background: '#222', color: '#fff' }}
+              />
+              <button onClick={handleAddImage} style={{ padding: '8px', background: '#3b82f6', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>
+                <Plus size={18} />
+              </button>
+            </div>
+            
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h3 style={{ margin: 0, fontSize: '14px', color: '#888' }}>Recent Images</h3>
+              <button onClick={fetchImages} style={{ background: 'none', border: 'none', color: '#888', cursor: 'pointer' }}>
+                <RefreshCw size={14} />
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {loading ? <div>Loading...</div> : images.map((img) => (
+                <div key={img.id} onClick={() => onSelectImage(img.url)} 
+                  style={{ padding: '10px', background: '#2a2a2a', borderRadius: '6px', cursor: 'pointer', border: '1px solid #333' }}>
+                  <div style={{ fontSize: '14px', fontWeight: 'bold', marginBottom: '4px' }}>{img.title || 'Untitled'}</div>
+                  <div style={{ fontSize: '11px', color: '#666', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{img.url}</div>
+                  <div style={{ fontSize: '10px', color: '#444', marginTop: '4px' }}>{img.created_at}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+            <div>
+              <label style={{ display: 'block', marginBottom: '8px', fontSize: '12px', fontWeight: 'bold' }}>Min / Max Value</label>
+              <div style={{ display: 'flex', gap: '10px' }}>
+                <input 
+                  type="number" 
+                  value={vizParams.min} 
+                  onChange={(e) => setVizParams({...vizParams, min: Number(e.target.value)})}
+                  style={{ width: '100%', padding: '6px', background: '#222', border: '1px solid #444', color: '#fff' }}
+                />
+                <input 
+                  type="number" 
+                  value={vizParams.max} 
+                  onChange={(e) => setVizParams({...vizParams, max: Number(e.target.value)})}
+                  style={{ width: '100%', padding: '6px', background: '#222', border: '1px solid #444', color: '#fff' }}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label style={{ display: 'block', marginBottom: '8px', fontSize: '12px', fontWeight: 'bold' }}>RGB Bands (1-based)</label>
+              <div style={{ display: 'flex', gap: '10px' }}>
+                {['R', 'G', 'B'].map((channel, idx) => (
+                  <div key={channel} style={{ flex: 1 }}>
+                    <div style={{ fontSize: '10px', marginBottom: '4px', textAlign: 'center' }}>{channel}</div>
+                    <input 
+                      type="number" 
+                      min="1"
+                      value={vizParams.bands[idx]} 
+                      onChange={(e) => {
+                        const newBands = [...vizParams.bands];
+                        newBands[idx] = Number(e.target.value);
+                        setVizParams({...vizParams, bands: newBands});
+                      }}
+                      style={{ width: '100%', padding: '6px', background: '#222', border: '1px solid #444', color: '#fff', textAlign: 'center' }}
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+            
+            <div style={{ padding: '10px', background: '#333', borderRadius: '4px', fontSize: '12px', color: '#aaa' }}>
+              Tip: For Sentinel-2, RGB is usually 4, 3, 2. For NIR false color, try 8, 4, 3.
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

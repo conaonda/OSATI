@@ -1,0 +1,28 @@
+version: '3.8'
+
+services:
+  backend:
+    build: .
+    command: bun run --cwd packages/server src/index.ts
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./data:/app/data
+    environment:
+      - DB_PATH=/app/data/osati.db
+
+  crawler:
+    build: .
+    command: bun run --cwd packages/crawler src/index.ts
+    depends_on:
+      - backend
+    environment:
+      - API_URL=http://backend:3000
+
+  frontend:
+    build: .
+    command: bun run --cwd packages/client dev --host
+    ports:
+      - "5173:5173"
+    environment:
+      - VITE_API_URL=http://localhost:3000

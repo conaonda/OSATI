@@ -1,0 +1,12 @@
+{
+  "name": "@osati/crawler",
+  "version": "1.0.0",
+  "module": "src/index.ts",
+  "type": "module",
+  "dependencies": {
+    "node-cron": "^3.0.3"
+  },
+  "devDependencies": {
+    "bun-types": "latest"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "name": "osati",
+  "version": "1.0.0",
+  "workspaces": [
+    "packages/*"
+  ],
+  "private": true
+}

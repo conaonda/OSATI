@@ -1,0 +1,45 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Production build
+dist/
+build/
+.output/
+
+# Testing
+coverage/
+
+# Local Environment Variables
+.env
+.env.local
+.env.*.local
+*.env
+
+# System Files
+.DS_Store
+Thumbs.db
+
+# IDEs
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Project specific
+data/
+*.db
+*.sqlite
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Lock files (Bun lockfile should be committed, but checking if user wants to ignore specific legacy ones)
+# bun.lockb is binary and usually committed. bun.lock is text and usually committed.
