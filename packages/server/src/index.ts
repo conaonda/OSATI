@@ -3,12 +3,14 @@ import { cors } from '@elysiajs/cors';
 import { swagger } from '@elysiajs/swagger';
 import { initDB } from './db';
 import { images } from './images';
+import { auth } from './auth';
 
 initDB();
 
 export const app = new Elysia()
   .use(cors())
   .use(swagger())
+  .use(auth)
   .use(images)
   .get('/', () => 'Hello from OSATI Server');
 

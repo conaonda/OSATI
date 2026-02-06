@@ -1,12 +1,13 @@
 {
   "name": "@osati/server",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "module": "src/index.ts",
   "type": "module",
   "dependencies": {
-    "elysia": "latest",
     "@elysiajs/cors": "latest",
-    "@elysiajs/swagger": "latest"
+    "@elysiajs/jwt": "^1.4.0",
+    "@elysiajs/swagger": "latest",
+    "elysia": "latest"
   },
   "devDependencies": {
     "bun-types": "latest"

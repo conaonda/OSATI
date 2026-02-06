@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
-import { Layers, Image as ImageIcon, Plus, RefreshCw } from 'lucide-react';
+import { Layers, Image as ImageIcon, Plus, RefreshCw, LogIn, LogOut } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { useNavigate } from 'react-router-dom';
 
 interface SidebarProps {
   vizParams: { min: number; max: number; bands: number[] };
@@ -14,6 +16,8 @@ export function Sidebar({ vizParams, setVizParams, onSelectImage }: SidebarProps
   const [images, setImages] = useState<any[]>([]);
   const [newUrl, setNewUrl] = useState('');
   const [loading, setLoading] = useState(false);
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
 
   useEffect(() => {
     fetchImages();
@@ -143,6 +147,21 @@ export function Sidebar({ vizParams, setVizParams, onSelectImage }: SidebarProps
               Tip: For Sentinel-2, RGB is usually 4, 3, 2. For NIR false color, try 8, 4, 3.
             </div>
           </div>
+        )}
+      </div>
+
+      <div style={{ borderTop: '1px solid #333', padding: '15px' }}>
+        {user ? (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div style={{ fontSize: '12px', color: '#888' }}>{user.name}</div>
+            <button onClick={logout} style={{ background: 'none', border: 'none', color: '#ff6b6b', cursor: 'pointer' }} title="Logout">
+              <LogOut size={18} />
+            </button>
+          </div>
+        ) : (
+          <button onClick={() => navigate('/login')} style={{ width: '100%', padding: '8px', background: '#3b82f6', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+            <LogIn size={16} /> Login
+          </button>
         )}
       </div>
     </div>

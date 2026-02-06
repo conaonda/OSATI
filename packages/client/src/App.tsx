@@ -1,8 +1,11 @@
 import { useState } from 'react';
+import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { Sidebar } from './components/Sidebar';
 import { MapComponent } from './components/MapComponent';
+import { AuthProvider } from './context/AuthContext';
+import { Login } from './pages/Login';
 
-function App() {
+function Home() {
   const [cogUrl, setCogUrl] = useState<string | null>(null);
   const [vizParams, setVizParams] = useState({
     min: 0,
@@ -29,6 +32,19 @@ function App() {
         )}
       </div>
     </div>
+  );
+}
+
+function App() {
+  return (
+    <AuthProvider>
+      <Router>
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/login" element={<Login />} />
+        </Routes>
+      </Router>
+    </AuthProvider>
   );
 }
 

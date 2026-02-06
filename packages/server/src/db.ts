@@ -13,6 +13,7 @@ export function initDB() {
     CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY,
       email TEXT UNIQUE,
+      password TEXT,
       name TEXT,
       provider TEXT,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP

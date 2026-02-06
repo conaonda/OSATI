@@ -1,7 +1,7 @@
 {
   "name": "@osati/client",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,11 +9,12 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "geotiff": "^2.1.3",
+    "lucide-react": "^0.344.0",
+    "ol": "^9.0.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
-    "ol": "^9.0.0",
-    "lucide-react": "^0.344.0",
-    "geotiff": "^2.1.3"
+    "react-router-dom": "^7.13.0"
   },
   "devDependencies": {
     "@types/react": "^18.2.64",
