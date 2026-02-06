@@ -9,8 +9,8 @@ function Home() {
   const [cogUrl, setCogUrl] = useState<string | null>(null);
   const [vizParams, setVizParams] = useState({
     min: 0,
-    max: 3000,
-    bands: [4, 3, 2]
+    max: 255, // Changed from 3000 to 255 for 8-bit visual assets
+    bands: [1, 2, 3] // Changed from [4, 3, 2] to [1, 2, 3] for visual asset (RGB)
   });
 
   return (
@@ -23,11 +23,13 @@ function Home() {
       <div style={{ flex: 1, position: 'relative' }}>
         <MapComponent 
           cogUrl={cogUrl} 
-          vizParams={vizParams} 
+          vizParams={vizParams}
+          onSelectImage={setCogUrl}
         />
         {!cogUrl && (
-          <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', color: '#666' }}>
-            Select an image from the library to start
+          <div style={{ position: 'absolute', top: '20px', left: '50%', transform: 'translateX(-50%)', 
+            background: 'rgba(0,0,0,0.7)', padding: '10px 20px', borderRadius: '20px', color: '#fff', pointerEvents: 'none', zIndex: 10 }}>
+            Select an image from Sidebar or Zoom in to map
           </div>
         )}
       </div>

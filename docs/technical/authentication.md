@@ -1,0 +1,315 @@
+# 인증 시스템 (Authentication System)
+
+> **버전**: 0.2.0  
+> **위치**: `packages/server/src/auth.ts`  
+> **의존성**: `@elysiajs/jwt`, `bun:crypto`
+
+## 개요
+
+OSATI의 인증 시스템은 JWT(JSON Web Token) 기반의 Stateless 인증을 구현합니다.
+ElysiaJS 프레임워크와 Bun 런타임의 내장 암호화 기능을 활용하여 안전하고 효율적인 인증을 제공합니다.
+
+## 아키텍처
+
+```
+┌─────────────┐     ┌─────────────┐     ┌─────────────┐
+│   Client    │────▶│   Server    │────▶│   SQLite    │
+│  (React)    │◀────│  (Elysia)   │◀────│   (users)   │
+└─────────────┘     └─────────────┘     └─────────────┘
+      │                    │
+      │  JWT Token         │  Password Hash
+      ▼                    ▼
+┌─────────────┐     ┌─────────────┐
+│ localStorage│     │ Bun.password│
+└─────────────┘     └─────────────┘
+```
+
+## API 엔드포인트
+
+### 1. 회원가입 (Register)
+
+**엔드포인트**: `POST /auth/register`
+
+**요청 본문**:
+```typescript
+{
+  email: string;     // 이메일 주소 (unique)
+  password: string;  // 비밀번호 (평문 - 서버에서 해싱)
+  name: string;      // 사용자 이름
+  country: string;   // 국가 코드 (예: "KR", "US")
+  language: string;  // 언어 코드 (예: "ko", "en")
+}
+```
+
+**응답**:
+```typescript
+// 성공 (200)
+{
+  token: string;  // JWT 토큰
+  user: {
+    id: string;
+    email: string;
+    name: string;
+    country: string;
+    language: string;
+  }
+}
+
+// 실패 - 이메일 중복 (400)
+{
+  error: "User already exists"
+}
+```
+
+**처리 흐름**:
+1. 이메일 중복 검사 (`SELECT * FROM users WHERE email = ?`)
+2. 비밀번호 해싱 (`Bun.password.hash()`)
+3. UUID 생성 (`crypto.randomUUID()`)
+4. 사용자 레코드 생성
+5. JWT 토큰 발급
+
+### 2. 로그인 (Login)
+
+**엔드포인트**: `POST /auth/login`
+
+**요청 본문**:
+```typescript
+{
+  email: string;
+  password: string;
+}
+```
+
+**응답**:
+```typescript
+// 성공 (200)
+{
+  token: string;
+  user: {
+    id: string;
+    email: string;
+    name: string;
+  }
+}
+
+// 실패 - 인증 오류 (401)
+{
+  error: "Invalid credentials"
+}
+```
+
+**처리 흐름**:
+1. 이메일로 사용자 조회
+2. 비밀번호 검증 (`Bun.password.verify()`)
+3. JWT 토큰 발급
+
+### 3. 현재 사용자 조회 (Me)
+
+**엔드포인트**: `GET /auth/me`
+
+**헤더**:
+```
+Authorization: Bearer <jwt_token>
+```
+
+**응답**:
+```typescript
+// 성공 (200)
+{
+  user: {
+    id: string;
+    email: string;
+    name: string;
+    // JWT 페이로드 전체
+  }
+}
+
+// 실패 - 인증 필요 (401)
+{
+  error: "Unauthorized"
+}
+
+// 실패 - 토큰 무효 (401)
+{
+  error: "Invalid token"
+}
+```
+
+## 비밀번호 보안
+
+### 해싱 알고리즘
+
+Bun의 내장 `password` 모듈을 사용합니다. 기본적으로 **Argon2id** 알고리즘이 적용되며,
+이는 현재 가장 안전한 비밀번호 해싱 알고리즘 중 하나입니다.
+
+```typescript
+// 해싱
+const hashedPassword = await Bun.password.hash(password);
+
+// 검증
+const isMatch = await Bun.password.verify(password, hashedPassword);
+```
+
+### 보안 특성
+
+| 특성 | 설명 |
+|------|------|
+| 알고리즘 | Argon2id (memory-hard, GPU/ASIC 저항성) |
+| Salt | 자동 생성 및 해시에 포함 |
+| 시간 비용 | 기본값 (조정 가능) |
+| 메모리 비용 | 기본값 (조정 가능) |
+
+## JWT 토큰
+
+### 설정
+
+```typescript
+jwt({
+  name: 'jwt',
+  secret: process.env.JWT_SECRET || 'dev_secret_do_not_use_in_prod'
+})
+```
+
+> **주의**: 프로덕션 환경에서는 반드시 `JWT_SECRET` 환경 변수를 설정해야 합니다.
+
+### 토큰 페이로드
+
+```typescript
+// 회원가입 시
+{
+  id: string;
+  email: string;
+  name: string;
+  country: string;
+  language: string;
+}
+
+// 로그인 시
+{
+  id: string;
+  email: string;
+  name: string;
+}
+```
+
+### 토큰 검증
+
+```typescript
+const authHeader = headers['authorization'];
+if (!authHeader?.startsWith('Bearer ')) {
+  // 401 Unauthorized
+}
+
+const token = authHeader.slice(7);  // "Bearer " 제거
+const payload = await jwt.verify(token);
+
+if (!payload) {
+  // 401 Invalid token
+}
+```
+
+## 클라이언트 통합
+
+### AuthContext (React)
+
+클라이언트는 `AuthContext`를 통해 인증 상태를 관리합니다:
+
+```typescript
+// packages/client/src/context/AuthContext.tsx
+
+interface AuthContextType {
+  user: User | null;
+  token: string | null;
+  login: (email: string, password: string) => Promise<void>;
+  register: (data: RegisterData) => Promise<void>;
+  logout: () => void;
+}
+```
+
+### 토큰 저장
+
+토큰은 `localStorage`에 저장됩니다:
+
+```typescript
+localStorage.setItem('token', token);
+localStorage.setItem('user', JSON.stringify(user));
+```
+
+### API 요청 시 토큰 사용
+
+```typescript
+fetch('/api/protected-resource', {
+  headers: {
+    'Authorization': `Bearer ${token}`
+  }
+});
+```
+
+## 보안 고려사항
+
+### 현재 구현된 보안 기능
+
+- [x] 비밀번호 해싱 (Argon2id)
+- [x] JWT 토큰 기반 인증
+- [x] 토큰 유효성 검증
+- [x] 이메일 중복 방지
+
+### 향후 보안 강화 권장사항
+
+- [ ] JWT 만료 시간 설정 (`exp` claim)
+- [ ] Refresh Token 구현
+- [ ] Rate Limiting (로그인 시도 제한)
+- [ ] HTTPS 강제
+- [ ] CSRF 보호
+- [ ] 비밀번호 복잡도 검증
+- [ ] 이메일 인증
+- [ ] 2FA (Two-Factor Authentication)
+
+## 코드 예시
+
+### 전체 인증 모듈 구조
+
+```typescript
+// packages/server/src/auth.ts
+
+import { Elysia, t } from 'elysia';
+import { jwt } from '@elysiajs/jwt';
+import { DB } from './db';
+import { randomUUID } from 'crypto';
+
+export const auth = new Elysia()
+  .use(jwt({
+    name: 'jwt',
+    secret: process.env.JWT_SECRET || 'dev_secret_do_not_use_in_prod'
+  }))
+  .group('/auth', app => app
+    .post('/register', ...)
+    .post('/login', ...)
+    .get('/me', ...)
+  );
+```
+
+## 환경 변수
+
+| 변수명 | 필수 | 기본값 | 설명 |
+|--------|------|--------|------|
+| `JWT_SECRET` | 프로덕션 필수 | `dev_secret_do_not_use_in_prod` | JWT 서명 시크릿 |
+| `DB_PATH` | 선택 | `osati.db` | SQLite 데이터베이스 경로 |
+
+## 테스트 방법
+
+```bash
+# 회원가입
+curl -X POST http://localhost:3000/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"email":"test@example.com","password":"secret123","name":"Test User","country":"KR","language":"ko"}'
+
+# 로그인
+curl -X POST http://localhost:3000/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"test@example.com","password":"secret123"}'
+
+# 현재 사용자 조회
+curl http://localhost:3000/auth/me \
+  -H "Authorization: Bearer <your_jwt_token>"
+```

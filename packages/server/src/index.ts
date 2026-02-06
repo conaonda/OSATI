@@ -4,6 +4,8 @@ import { swagger } from '@elysiajs/swagger';
 import { initDB } from './db';
 import { images } from './images';
 import { auth } from './auth';
+import { collections } from './collections';
+import { stars } from './stars';
 
 initDB();
 
@@ -11,6 +13,8 @@ export const app = new Elysia()
   .use(cors())
   .use(swagger())
   .use(auth)
+  .use(collections)
+  .use(stars)
   .use(images)
   .get('/', () => 'Hello from OSATI Server');
 

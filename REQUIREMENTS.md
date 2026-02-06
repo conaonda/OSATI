@@ -1,35 +1,36 @@
-# OSATI Requirements & System Status
+# OSATI 요구사항 및 시스템 현황
 
-## System Overview
-OSATI is a satellite imagery catalog system consisting of three components:
-1.  **Crawler (`packages/crawler`)**: Scheduled task (Cron) that fetches Sentinel-2 imagery metadata from Earth Search STAC API and seeds the database.
-2.  **Server (`packages/server`)**: Bun-based backend using ElysiaJS. Stores image metadata in SQLite (`osati.db`).
-3.  **Client (`packages/client`)**: React-based frontend (Vite) for visualizing the image catalog on a map.
+## 시스템 개요
+OSATI는 세 가지 주요 컴포넌트로 구성된 위성 이미지 카탈로그 시스템입니다:
+1.  **크롤러 (`packages/crawler`)**: 예약된 작업(Cron)으로 Earth Search STAC API에서 Sentinel-2 이미지 메타데이터를 수집하고 데이터베이스에 저장합니다.
+2.  **서버 (`packages/server`)**: ElysiaJS 기반의 Bun 백엔드입니다. SQLite(`osati.db`)에 이미지 메타데이터를 저장합니다.
+3.  **클라이언트 (`packages/client`)**: React(Vite) 기반의 프론트엔드로, 지도 상에 이미지 카탈로그를 시각화합니다.
 
-## Current Features
-- **Automated Ingestion**: Crawler fetches and updates image data hourly.
-- **Image Catalog**: Database stores image URLs, titles, and types (COG/STAC).
-- **Visualization**: Frontend displays images on an interactive map.
-- **API**: Simple REST API (`/images`) for listing and adding images.
+## 현재 기능
+- **자동 수집**: 크롤러가 매시간 이미지 데이터를 가져와 업데이트합니다.
+- **이미지 카탈로그**: 데이터베이스에 이미지 URL, 제목, 타입(COG/STAC)을 저장합니다.
+- **시각화**: 프론트엔드에서 인터랙티브 지도 상에 이미지를 표시합니다.
+- **API**: 이미지를 조회하고 추가하는 간단한 REST API (`/images`)를 제공합니다.
 
-## Missing Features / Issues
-- **Authentication**: No login/register system exists.
-    - Backend: `users` table exists but is unused. No API endpoints.
-    - Frontend: No Login UI.
-- **Versioning**: Inconsistent version numbers across packages.
+## 누락된 기능 / 이슈
+- **버전 관리**: 패키지 간 버전 번호가 일관되지 않음.
+- **인증 시스템**: 로그인/회원가입 기능이 없음.
 
-## New Requirements (v0.1.0)
-### 1. Authentication
-- **Backend**:
-    - Implement `POST /auth/register`: Create new user.
-    - Implement `POST /auth/login`: Authenticate and return session/token (JWT).
-    - Implement `GET /auth/me`: Verify current session.
-    - Use secure password hashing (Argon2 or similar).
-- **Frontend**:
-    - Create a **Login Page** (`/login`).
-    - Add a visible **Login Button** in the Sidebar.
-    - Store authentication state (Token) and use it for requests.
+## 신규 요구사항 (v0.1.0)
+### 1. 인증 (Authentication)
+- **백엔드**:
+    - `POST /auth/register`: 신규 사용자 생성 (이메일, 비밀번호, 이름, 국가, 언어).
+    - `POST /auth/login`: 인증 및 세션/토큰(JWT) 반환.
+    - `GET /auth/me`: 현재 세션 검증.
+    - 보안 패스워드 해싱 사용 (Argon2 등).
+- **프론트엔드**:
+    - **로그인 페이지** (`/login`) 생성.
+    - 사이드바에 **로그인 버튼** 추가.
+    - 인증 상태(Token) 저장 및 요청 시 사용.
+    - **국가 선택 및 다국어 지원**:
+        - 회원가입 시 국가(미국, 한국 등) 선택 가능.
+        - 선택된 국가에 따라 UI 언어(영어, 한국어) 자동 전환.
 
-### 2. Versioning
-- Standardize all package versions to `0.1.0`.
-- Maintain a `CHANGELOG.md`.
+### 2. 버전 관리
+- 모든 패키지 버전을 `0.1.0`으로 표준화.
+- `CHANGELOG.md` 유지 관리.

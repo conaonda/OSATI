@@ -38,7 +38,14 @@ async function harvest() {
             body: JSON.stringify({
               url: cogUrl,
               type: 'cog',
-              title: `Sentinel-2: ${item.id}`
+              title: `Sentinel-2: ${item.id}`,
+              metadata: {
+                geometry: item.geometry,
+                bbox: item.bbox,
+                datetime: item.properties?.datetime,
+                platform: item.properties?.platform,
+                instruments: item.properties?.instruments
+              }
             })
           });
         } catch (err) {

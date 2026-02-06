@@ -1,7 +1,10 @@
 import { useState, useEffect } from 'react';
-import { Layers, Image as ImageIcon, Plus, RefreshCw, LogIn, LogOut } from 'lucide-react';
+import { Layers, Image as ImageIcon, Plus, RefreshCw, LogIn, LogOut, FolderHeart } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { Collections } from './Collections';
+import { SearchFilters } from './SearchFilters';
 
 interface SidebarProps {
   vizParams: { min: number; max: number; bands: number[] };
@@ -12,21 +15,28 @@ interface SidebarProps {
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
 export function Sidebar({ vizParams, setVizParams, onSelectImage }: SidebarProps) {
-  const [activeTab, setActiveTab] = useState<'layers' | 'library'>('library');
+  const { t } = useTranslation();
+  const [activeTab, setActiveTab] = useState<'layers' | 'library' | 'collections'>('library');
   const [images, setImages] = useState<any[]>([]);
   const [newUrl, setNewUrl] = useState('');
   const [loading, setLoading] = useState(false);
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const [filters, setFilters] = useState<any>({});
 
   useEffect(() => {
     fetchImages();
-  }, []);
+  }, [filters]);
 
   const fetchImages = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`${API_URL}/images?limit=50`);
+      const queryParams = new URLSearchParams({ limit: '50' });
+      if (filters.dateRange?.start) queryParams.append('start_date', filters.dateRange.start);
+      if (filters.dateRange?.end) queryParams.append('end_date', filters.dateRange.end);
+      if (filters.cloudCover) queryParams.append('max_cloud_cover', filters.cloudCover);
+
+      const res = await fetch(`${API_URL}/images?${queryParams.toString()}`);
       const data = await res.json();
       setImages(data);
     } catch (e) {
@@ -47,7 +57,7 @@ export function Sidebar({ vizParams, setVizParams, onSelectImage }: SidebarProps
       setNewUrl('');
       fetchImages();
     } catch (e) {
-      alert('Failed to add image');
+      alert(t('add_image_fail'));
     }
   };
 
@@ -58,18 +68,27 @@ export function Sidebar({ vizParams, setVizParams, onSelectImage }: SidebarProps
         <button 
           onClick={() => setActiveTab('library')}
           style={{ flex: 1, padding: '15px', background: activeTab === 'library' ? '#333' : 'transparent', color: '#fff', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
-          <ImageIcon size={18} /> Library
+          <ImageIcon size={18} /> {t('library')}
+        </button>
+        <button 
+          onClick={() => setActiveTab('collections')}
+          style={{ flex: 1, padding: '15px', background: activeTab === 'collections' ? '#333' : 'transparent', color: '#fff', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+          <FolderHeart size={18} />
         </button>
         <button 
           onClick={() => setActiveTab('layers')}
           style={{ flex: 1, padding: '15px', background: activeTab === 'layers' ? '#333' : 'transparent', color: '#fff', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
-          <Layers size={18} /> Visualize
+          <Layers size={18} /> {t('visualize')}
         </button>
       </div>
 
       <div style={{ flex: 1, overflowY: 'auto', padding: '15px' }}>
-        {activeTab === 'library' ? (
+        {activeTab === 'collections' ? (
+          <Collections />
+        ) : activeTab === 'library' ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
+            <SearchFilters onSearch={setFilters} />
+            
             <div style={{ display: 'flex', gap: '5px' }}>
               <input 
                 type="text" 
@@ -84,7 +103,7 @@ export function Sidebar({ vizParams, setVizParams, onSelectImage }: SidebarProps
             </div>
             
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ margin: 0, fontSize: '14px', color: '#888' }}>Recent Images</h3>
+              <h3 style={{ margin: 0, fontSize: '14px', color: '#888' }}>{t('recent_images')}</h3>
               <button onClick={fetchImages} style={{ background: 'none', border: 'none', color: '#888', cursor: 'pointer' }}>
                 <RefreshCw size={14} />
               </button>
@@ -144,7 +163,7 @@ export function Sidebar({ vizParams, setVizParams, onSelectImage }: SidebarProps
             </div>
             
             <div style={{ padding: '10px', background: '#333', borderRadius: '4px', fontSize: '12px', color: '#aaa' }}>
-              Tip: For Sentinel-2, RGB is usually 4, 3, 2. For NIR false color, try 8, 4, 3.
+              {t('tip')} (Visual: 0-255 RGB=[1,2,3])
             </div>
           </div>
         )}
@@ -153,14 +172,16 @@ export function Sidebar({ vizParams, setVizParams, onSelectImage }: SidebarProps
       <div style={{ borderTop: '1px solid #333', padding: '15px' }}>
         {user ? (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <div style={{ fontSize: '12px', color: '#888' }}>{user.name}</div>
-            <button onClick={logout} style={{ background: 'none', border: 'none', color: '#ff6b6b', cursor: 'pointer' }} title="Logout">
+            <div style={{ fontSize: '12px', color: '#888' }}>
+              {t('welcome')}, {user.name} ({user.country})
+            </div>
+            <button onClick={logout} style={{ background: 'none', border: 'none', color: '#ff6b6b', cursor: 'pointer' }} title={t('logout')}>
               <LogOut size={18} />
             </button>
           </div>
         ) : (
           <button onClick={() => navigate('/login')} style={{ width: '100%', padding: '8px', background: '#3b82f6', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
-            <LogIn size={16} /> Login
+            <LogIn size={16} /> {t('login')}
           </button>
         )}
       </div>

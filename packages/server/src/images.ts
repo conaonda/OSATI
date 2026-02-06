@@ -17,8 +17,8 @@ export const images = new Elysia({ prefix: '/images' })
       offset: t.Optional(t.Numeric())
     })
   })
-  .post('/', async ({ body, set }) => {
-    const { url, type, title } = body;
+    .post('/', async ({ body, set }) => {
+    const { url, type, title, metadata } = body;
     
     // Validation
     try {
@@ -40,9 +40,14 @@ export const images = new Elysia({ prefix: '/images' })
 
     try {
       DB.query(`
-        INSERT INTO images (url, type, title) 
-        VALUES ($url, $type, $title)
-      `).run({ $url: url, $type: type, $title: title || 'Untitled' });
+        INSERT INTO images (url, type, title, metadata) 
+        VALUES ($url, $type, $title, $metadata)
+      `).run({ 
+        $url: url, 
+        $type: type, 
+        $title: title || 'Untitled',
+        $metadata: metadata ? JSON.stringify(metadata) : null
+      });
       
       return { success: true };
     } catch (e: any) {
@@ -56,6 +61,7 @@ export const images = new Elysia({ prefix: '/images' })
     body: t.Object({
       url: t.String(),
       type: t.Union([t.Literal('cog'), t.Literal('stac')]),
-      title: t.Optional(t.String())
+      title: t.Optional(t.String()),
+      metadata: t.Optional(t.Any())
     })
   });

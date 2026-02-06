@@ -15,6 +15,8 @@ export function initDB() {
       email TEXT UNIQUE,
       password TEXT,
       name TEXT,
+      country TEXT,
+      language TEXT,
       provider TEXT,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )

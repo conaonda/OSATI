@@ -10,7 +10,7 @@ export const auth = new Elysia()
   }))
   .group('/auth', app => app
     .post('/register', async ({ body, jwt, set }) => {
-      const { email, password, name } = body;
+      const { email, password, name, country, language } = body;
       
       const existing = DB.query('SELECT * FROM users WHERE email = ?').get(email);
       if (existing) {
@@ -22,17 +22,19 @@ export const auth = new Elysia()
       const id = randomUUID();
       
       DB.run(
-        'INSERT INTO users (id, email, password, name, provider) VALUES (?, ?, ?, ?, ?)',
-        [id, email, hashedPassword, name, 'local']
+        'INSERT INTO users (id, email, password, name, country, language, provider) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [id, email, hashedPassword, name, country, language, 'local']
       );
 
-      const token = await jwt.sign({ id, email, name });
-      return { token, user: { id, email, name } };
+      const token = await jwt.sign({ id, email, name, country, language });
+      return { token, user: { id, email, name, country, language } };
     }, {
       body: t.Object({
         email: t.String(),
         password: t.String(),
-        name: t.String()
+        name: t.String(),
+        country: t.String(),
+        language: t.String()
       })
     })
     .post('/login', async ({ body, jwt, set }) => {
