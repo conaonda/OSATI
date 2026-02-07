@@ -61,7 +61,7 @@ export function Dashboard() {
               <ImageIcon className="text-blue-500" />
             </div>
             <div className="text-4xl font-bold">{stats?.totalImages?.toLocaleString()}</div>
-            <div className="text-xs text-gray-500 mt-2">Across all collections</div>
+            <div className="text-xs text-gray-500 mt-2">Available in library</div>
           </div>
 
           <div className="bg-[#2a2a2a] p-6 rounded-lg border border-[#333] shadow-lg">

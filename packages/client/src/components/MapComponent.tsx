@@ -8,12 +8,15 @@ import VectorSource from 'ol/source/Vector';
 import Cluster from 'ol/source/Cluster';
 import GeoTIFF from 'ol/source/GeoTIFF';
 import OSM from 'ol/source/OSM';
+import XYZ from 'ol/source/XYZ';
 import TileDebug from 'ol/source/TileDebug'; // Debug Source
 import GeoJSON from 'ol/format/GeoJSON';
 import { Circle as CircleStyle, Fill, Stroke, Style, Text } from 'ol/style';
 import { defaults as defaultControls } from 'ol/control';
 import { DrawControl } from './DrawControl';
+import { BasemapSelector, BasemapType } from './BasemapSelector';
 import { Pencil, Eraser, Bug } from 'lucide-react'; // Added Bug icon
+import { useTranslation } from 'react-i18next';
 import proj4 from 'proj4';
 import { register } from 'ol/proj/proj4';
 import { transformExtent } from 'ol/proj';
@@ -51,13 +54,22 @@ interface MapProps {
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
 export function MapComponent({ cogUrl, vizParams, onSelectImage }: MapProps) {
+  const { t } = useTranslation();
   const mapRef = useRef<HTMLDivElement>(null);
   const mapInstance = useRef<Map | null>(null);
   const layerRef = useRef<TileLayer | null>(null);
   const debugLayerRef = useRef<OLTileLayer<TileDebug> | null>(null);
+  const baseLayerRef = useRef<TileLayer | null>(null);
   const vectorSourceRef = useRef<VectorSource | null>(null);
   const [drawing, setDrawing] = useState(false);
   const [showDebug, setShowDebug] = useState(false);
+  const [basemap, setBasemap] = useState<BasemapType>(() => {
+    const saved = localStorage.getItem('osati_basemap');
+    if (saved === 'osm' || saved === 'carto-dark' || saved === 'carto-light' || saved === 'terrain') {
+      return saved as BasemapType;
+    }
+    return 'osm';
+  });
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -113,10 +125,14 @@ export function MapComponent({ cogUrl, vizParams, onSelectImage }: MapProps) {
       minZoom: 10,
     });
 
+    // Base Layer
+    const baseLayer = new TileLayer({ source: new OSM() });
+    baseLayerRef.current = baseLayer;
+
     const map = new Map({
       target: mapRef.current,
       layers: [
-        new TileLayer({ source: new OSM() }),
+        baseLayer,
         clusterLayer,
         footprintLayer
       ],
@@ -229,7 +245,7 @@ export function MapComponent({ cogUrl, vizParams, onSelectImage }: MapProps) {
       if (state === 'error') {
         console.error('GeoTIFF Load Error for URL:', cogUrl);
         setIsLoading(false);
-        setErrorMsg('Failed to load image. Check CORS or Format.');
+        setErrorMsg(t('failed_load_image'));
       } else if (state === 'ready') {
         console.log('GeoTIFF Loaded Successfully:', cogUrl);
         setIsLoading(false);
@@ -300,6 +316,42 @@ export function MapComponent({ cogUrl, vizParams, onSelectImage }: MapProps) {
     }
   }, [showDebug]);
 
+  // Handle Basemap Changes
+  useEffect(() => {
+    localStorage.setItem('osati_basemap', basemap);
+    
+    if (!baseLayerRef.current) return;
+    
+    let source;
+    switch (basemap) {
+      case 'osm':
+        source = new OSM();
+        break;
+      case 'carto-dark':
+        source = new XYZ({
+          url: 'https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png',
+          attributions: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
+        });
+        break;
+      case 'carto-light':
+        source = new XYZ({
+          url: 'https://a.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png',
+          attributions: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
+        });
+        break;
+      case 'terrain':
+        source = new XYZ({
+          url: 'https://a.tile.opentopomap.org/{z}/{x}/{y}.png',
+          attributions: 'Map data: &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, <a href="http://viewfinderpanoramas.org">SRTM</a> | Map style: &copy; <a href="https://opentopomap.org">OpenTopoMap</a> (<a href="https://creativecommons.org/licenses/by-sa/3.0/">CC-BY-SA</a>)'
+        });
+        break;
+      default:
+        source = new OSM();
+    }
+    
+    baseLayerRef.current.setSource(source);
+  }, [basemap]);
+
   // Handle Visualization Updates
   useEffect(() => {
     if (!layerRef.current) return;
@@ -325,11 +377,12 @@ export function MapComponent({ cogUrl, vizParams, onSelectImage }: MapProps) {
     <div className="relative w-full h-full">
       <div ref={mapRef} style={{ width: '100%', height: '100%' }} />
       <div className="absolute top-4 right-4 z-50 flex gap-2">
+        <BasemapSelector currentBasemap={basemap} onBasemapChange={setBasemap} />
         <div className="bg-black/50 p-2 rounded backdrop-blur-sm border border-white/20">
           <button
             onClick={() => setShowDebug(!showDebug)}
             className={`p-2 rounded ${showDebug ? 'bg-green-600 text-white' : 'bg-gray-800 text-gray-300'} hover:bg-green-500`}
-            title="Toggle Tile Debug"
+            title={t('toggle_tile_debug')}
           >
             <Bug size={20} />
           </button>
@@ -338,7 +391,7 @@ export function MapComponent({ cogUrl, vizParams, onSelectImage }: MapProps) {
           <button
             onClick={() => setDrawing(!drawing)}
             className={`p-2 rounded ${drawing ? 'bg-blue-600 text-white' : 'bg-gray-800 text-gray-300'} hover:bg-blue-500`}
-            title={drawing ? "Stop Drawing" : "Draw AOI"}
+            title={drawing ? t('stop_drawing') : t('draw_aoi')}
           >
             {drawing ? <Eraser size={20} /> : <Pencil size={20} />}
           </button>
@@ -355,13 +408,13 @@ export function MapComponent({ cogUrl, vizParams, onSelectImage }: MapProps) {
       {isLoading && (
         <div className="absolute inset-0 flex items-center justify-center bg-black/50 z-50 pointer-events-none">
           <div className="text-white bg-gray-900 px-4 py-2 rounded shadow-lg border border-gray-700">
-            Loading Satellite Image...
+            {t('loading_satellite_image')}
           </div>
         </div>
       )}
       {errorMsg && (
         <div className="absolute top-20 left-1/2 -translate-x-1/2 bg-red-900/90 text-white px-4 py-2 rounded shadow-lg border border-red-500 z-50">
-          Error: {errorMsg}
+          {t('error')}: {errorMsg}
         </div>
       )}
     </div>

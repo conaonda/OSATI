@@ -2,8 +2,11 @@ import { Elysia } from 'elysia';
 import { DB } from './db';
 
 export const stats = new Elysia({ prefix: '/stats' })
-  .get('/summary', () => {
-    // 1. Total Images
+  .get('/summary', ({ set }) => {
+    // Prevent caching
+    set.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate';
+
+    // 1. Total Images - Count all records in images table
     const totalImages = (DB.query('SELECT count(*) as count FROM images').get() as any).count;
 
     // 2. Today's Count
@@ -27,9 +30,13 @@ export const stats = new Elysia({ prefix: '/stats' })
       recentActivity
     };
   })
-  .get('/distribution', ({ query }) => {
+  .get('/distribution', ({ set }) => {
+    // Prevent caching
+    set.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate';
+
     // Optional bbox filter? For now, return all (simplified)
     // We select only geometry and minimal props to save bandwidth
+    // Removed LIMIT 2000 to ensure consistency with total count
     const rows = DB.query(`
       SELECT 
         id, 
@@ -37,7 +44,6 @@ export const stats = new Elysia({ prefix: '/stats' })
         json_extract(metadata, '$.platform') as platform
       FROM images
       ORDER BY created_at DESC
-      LIMIT 2000
     `).all() as any[];
 
     const features = rows.map(row => {

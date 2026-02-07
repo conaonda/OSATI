@@ -165,7 +165,7 @@ export const collections = new Elysia({ prefix: '/collections' })
   })
   .get('/:id/items', async ({ params, jwt, headers, set, query }) => {
     const { id } = params;
-    const { q } = query as any;
+    const { q, source, max_cloud_cover, start_date, end_date } = query as any;
 
     const collection = DB.query('SELECT * FROM collections WHERE id = $id').get({ $id: id }) as any;
 
@@ -202,5 +202,141 @@ export const collections = new Elysia({ prefix: '/collections' })
       paramsObj.$q = `%${q}%`;
     }
 
+    // Advanced filters (same logic as images.ts)
+    if (start_date) {
+      sql += ` AND json_extract(i.metadata, '$.datetime') >= $startDate`;
+      paramsObj.$startDate = start_date;
+    }
+    if (end_date) {
+      sql += ` AND json_extract(i.metadata, '$.datetime') <= $endDate`;
+      paramsObj.$endDate = end_date + 'T23:59:59Z';
+    }
+    if (max_cloud_cover !== undefined && max_cloud_cover !== '') {
+      sql += ` AND (
+        json_extract(i.metadata, '$.cloudCover') IS NULL 
+        OR CAST(json_extract(i.metadata, '$.cloudCover') AS REAL) <= $maxCloudCover
+      )`;
+      paramsObj.$maxCloudCover = Number(max_cloud_cover);
+    }
+    if (source) {
+      const sources = source.split(',').map((s: string) => s.trim()).filter((s: string) => s);
+      if (sources.length > 0) {
+        const placeholders = sources.map((_: any, i: number) => `$source${i}`).join(',');
+        sql += ` AND json_extract(i.metadata, '$.sourceId') IN (${placeholders})`;
+        sources.forEach((s: string, i: number) => {
+          paramsObj[`$source${i}`] = s;
+        });
+      }
+    }
+
     return DB.query(sql).all(paramsObj);
+  })
+  // GET /collections/:id/export - 컬렉션 일괄 내보내기 (GeoJSON/CSV)
+  .get('/:id/export', async ({ params, jwt, headers, set, query }) => {
+    const { id } = params;
+    const format = (query as any).format || 'geojson';
+
+    const collection = DB.query('SELECT * FROM collections WHERE id = $id').get({ $id: id }) as any;
+
+    if (!collection) {
+      set.status = 404;
+      return { error: 'Collection not found' };
+    }
+
+    // Check visibility
+    let isAuthorized = false;
+    if (collection.is_public) {
+      isAuthorized = true;
+    } else {
+      const user = await checkAuth(jwt, headers, set);
+      if (user && user.id === collection.user_id) {
+        isAuthorized = true;
+      }
+    }
+
+    if (!isAuthorized) {
+      set.status = 403;
+      return { error: 'Forbidden' };
+    }
+
+    // Fetch all items in collection
+    const items = DB.query(`
+      SELECT i.* FROM images i
+      JOIN collection_items ci ON i.id = ci.image_id
+      WHERE ci.collection_id = $colId
+    `).all({ $colId: id }) as any[];
+
+    if (format === 'csv') {
+      // CSV format
+      const headers_csv = 'id,title,source,datetime,cloud_cover,bbox,thumbnail_url,asset_url';
+      const rows = items.map((image: any) => {
+        const metadata = typeof image.metadata === 'string' 
+          ? JSON.parse(image.metadata) 
+          : (image.metadata || {});
+        const bbox = metadata.bbox ? JSON.stringify(metadata.bbox) : '';
+        return [
+          image.id,
+          `"${(image.title || '').replace(/"/g, '""')}"`,
+          metadata.sourceId || '',
+          metadata.datetime || '',
+          metadata.cloudCover ?? '',
+          `"${bbox}"`,
+          image.thumbnail_url || '',
+          image.url
+        ].join(',');
+      });
+      
+      set.headers['Content-Type'] = 'text/csv; charset=utf-8';
+      set.headers['Content-Disposition'] = `attachment; filename="collection_${id}.csv"`;
+      return headers_csv + '\n' + rows.join('\n');
+    } else {
+      // GeoJSON FeatureCollection format
+      const features = items.map((image: any) => {
+        const metadata = typeof image.metadata === 'string' 
+          ? JSON.parse(image.metadata) 
+          : (image.metadata || {});
+        
+        const geometry = metadata.geometry || metadata.footprint || (metadata.bbox ? {
+          type: 'Polygon',
+          coordinates: [[
+            [metadata.bbox[0], metadata.bbox[1]],
+            [metadata.bbox[2], metadata.bbox[1]],
+            [metadata.bbox[2], metadata.bbox[3]],
+            [metadata.bbox[0], metadata.bbox[3]],
+            [metadata.bbox[0], metadata.bbox[1]]
+          ]]
+        } : null);
+
+        return {
+          type: 'Feature',
+          geometry: geometry,
+          properties: {
+            id: image.id,
+            title: image.title,
+            source: metadata.sourceId,
+            sourceName: metadata.sourceName,
+            datetime: metadata.datetime,
+            cloud_cover: metadata.cloudCover,
+            platform: metadata.platform,
+            thumbnail_url: image.thumbnail_url,
+            asset_url: image.url
+          }
+        };
+      });
+
+      const geojson = {
+        type: 'FeatureCollection',
+        features: features,
+        properties: {
+          collection_id: collection.id,
+          collection_name: collection.name,
+          total_count: items.length,
+          exported_at: new Date().toISOString()
+        }
+      };
+      
+      set.headers['Content-Type'] = 'application/geo+json; charset=utf-8';
+      set.headers['Content-Disposition'] = `attachment; filename="collection_${id}.geojson"`;
+      return geojson;
+    }
   });

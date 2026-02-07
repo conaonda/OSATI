@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { Sidebar } from './components/Sidebar';
 import { MapComponent } from './components/MapComponent';
 import { AuthProvider } from './context/AuthContext';
@@ -8,6 +9,7 @@ import { Dashboard } from './pages/Dashboard';
 import { PublicCollection } from './pages/PublicCollection';
 
 function Home() {
+  const { t } = useTranslation();
   const [cogUrl, setCogUrl] = useState<string | null>(null);
   const [vizParams, setVizParams] = useState({
     min: 0,
@@ -31,7 +33,7 @@ function Home() {
         {!cogUrl && (
           <div style={{ position: 'absolute', top: '20px', left: '50%', transform: 'translateX(-50%)', 
             background: 'rgba(0,0,0,0.7)', padding: '10px 20px', borderRadius: '20px', color: '#fff', pointerEvents: 'none', zIndex: 10 }}>
-            Select an image from Sidebar or Zoom in to map
+            {t('select_image_hint')}
           </div>
         )}
       </div>
