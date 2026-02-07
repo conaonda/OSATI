@@ -7,6 +7,47 @@
 
 ---
 
+## [0.5.0] - 2025-02-07
+
+### 추가됨 (Added)
+
+#### 이미지 상세 정보 및 메타데이터 (Image Detail & Metadata)
+
+위성 이미지의 상세 정보를 확인하고 활용할 수 있는 기능이 추가되었습니다.
+
+**상세 정보 모달 (Image Detail Modal)**:
+- 이미지 썸네일 클릭 시 상세 모달 오픈
+- **메타데이터 패널**: 카테고리별 데이터 표시 (Basic, Temporal, Spatial, Optical, SAR)
+- **포맷팅 적용**: 좌표, 해상도, 구름량 등 읽기 쉬운 형식으로 변환
+- **기능**:
+  - 메타데이터 JSON 클립보드 복사
+  - "View on Map" 버튼으로 지도 이동
+
+**URL 상태 동기화 (URL State Synchronization)**:
+- 검색 필터 상태가 URL 쿼리 파라미터와 양방향 동기화됨
+- 페이지 새로고침 시 필터 상태 유지
+- URL 공유를 통한 검색 결과 공유 가능
+
+**UI 컴포넌트 개선**:
+- `ImageThumbnail`: 로딩 스켈레톤 및 에러 처리 적용
+- `MetadataPanel`: 광학/SAR 위성 타입에 따른 조건부 필드 표시
+
+### 기술적 변경사항 (Technical)
+
+- **Type Safety**: `types/image.ts`에 엄격한 `Image` 및 `ImageMetadata` 인터페이스 정의
+- **Code Structure**: 컴포넌트 모듈화 (`ImageDetailModal`, `MetadataPanel`, `ImageThumbnail`)
+
+### 관련 파일
+
+| 영역 | 파일 | 변경 내용 |
+|------|------|-----------|
+| Frontend | `packages/client/src/components/ImageDetailModal.tsx` | 신규 모달 컴포넌트 |
+| Frontend | `packages/client/src/components/MetadataPanel.tsx` | 신규 메타데이터 표시 컴포넌트 |
+| Frontend | `packages/client/src/components/SearchFilters.tsx` | URL 파라미터 연동 (`useSearchParams`) |
+| Frontend | `packages/client/src/components/Sidebar.tsx` | 썸네일 클릭 이벤트 및 모달 연동 |
+
+---
+
 ## [0.4.0] - 2025-02-07
 
 ### 추가됨 (Added)
