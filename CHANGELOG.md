@@ -7,6 +7,27 @@
 
 ---
 
+## [0.7.0] - 2026-02-08
+
+### Added
+- Downloads (GeoTIFF)
+- Export (GeoJSON/CSV)
+- Collection Search/Filter
+- Basemap Selector
+- UI Improvements (Dashboard link, Source link, i18n)
+
+### Fixed
+- Thumbnail Fallback (#2)
+- Dashboard Count (#12)
+- Filter Integration
+
+### Technical
+- E2E Tests (v0.7.spec.ts)
+- Component Modularization (SearchFilters, ExportModal)
+- API Extensions
+
+---
+
 ## [0.6.0] - 2025-02-07
 
 ### 추가됨 (Added)
