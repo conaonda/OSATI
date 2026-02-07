@@ -12,8 +12,6 @@ import TileDebug from 'ol/source/TileDebug'; // Debug Source
 import GeoJSON from 'ol/format/GeoJSON';
 import { Circle as CircleStyle, Fill, Stroke, Style, Text } from 'ol/style';
 import { defaults as defaultControls } from 'ol/control';
-import { Feature } from 'ol';
-import { Geometry } from 'ol/geom';
 import { DrawControl } from './DrawControl';
 import { Pencil, Eraser, Bug } from 'lucide-react'; // Added Bug icon
 import proj4 from 'proj4';
@@ -25,7 +23,7 @@ import { setEPSGLookup } from 'ol/proj/proj4';
 register(proj4);
 
 // EPSG Lookup function using epsg.io (No API Key needed)
-setEPSGLookup(async (code) => {
+setEPSGLookup(async (code): Promise<string> => {
   try {
     const response = await fetch(`https://epsg.io/${code}.proj4`);
     if (!response.ok) throw new Error(`Failed to fetch projection definition for ${code}`);
@@ -36,7 +34,7 @@ setEPSGLookup(async (code) => {
     return `EPSG:${code}`;
   } catch (e) {
     console.error('EPSG Lookup failed:', e);
-    return null;
+    return `EPSG:${code}`; // Return the code anyway to avoid null
   }
 });
 

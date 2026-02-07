@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Collections } from './Collections';
-import { SearchFilters } from './SearchFilters';
+import { SearchFilters, FilterState } from './SearchFilters';
 
 interface SidebarProps {
   vizParams: { min: number; max: number; bands: number[] };
@@ -22,7 +22,7 @@ export function Sidebar({ vizParams, setVizParams, onSelectImage }: SidebarProps
   const [loading, setLoading] = useState(false);
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const [filters, setFilters] = useState<any>({});
+  const [filters, setFilters] = useState<FilterState>({});
 
   useEffect(() => {
     fetchImages();
@@ -32,9 +32,22 @@ export function Sidebar({ vizParams, setVizParams, onSelectImage }: SidebarProps
     setLoading(true);
     try {
       const queryParams = new URLSearchParams({ limit: '50' });
+      
+      // 날짜 범위 필터
       if (filters.dateRange?.start) queryParams.append('start_date', filters.dateRange.start);
       if (filters.dateRange?.end) queryParams.append('end_date', filters.dateRange.end);
-      if (filters.cloudCover) queryParams.append('max_cloud_cover', filters.cloudCover);
+      
+      // 구름량 필터
+      if (filters.cloudCover !== undefined) queryParams.append('max_cloud_cover', String(filters.cloudCover));
+      
+      // 데이터 소스 필터
+      if (filters.sources && filters.sources.length > 0) {
+        queryParams.append('source', filters.sources.join(','));
+      }
+      
+      // 정렬 옵션
+      if (filters.sortBy) queryParams.append('sort_by', filters.sortBy);
+      if (filters.sortOrder) queryParams.append('sort_order', filters.sortOrder);
 
       const res = await fetch(`${API_URL}/images?${queryParams.toString()}`);
       const data = await res.json();

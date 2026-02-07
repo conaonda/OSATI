@@ -7,6 +7,69 @@
 
 ---
 
+## [0.4.0] - 2025-02-07
+
+### 추가됨 (Added)
+
+#### 검색 및 필터 강화 (Search & Filter Enhancement)
+
+이미지 검색 기능이 대폭 강화되어 다양한 조건으로 위성 이미지를 필터링할 수 있습니다.
+
+**백엔드 API 확장**:
+
+| 파라미터 | 타입 | 설명 |
+|----------|------|------|
+| `start_date` | string | 시작 날짜 (ISO 8601) |
+| `end_date` | string | 종료 날짜 (ISO 8601) |
+| `max_cloud_cover` | number | 최대 구름량 (0-100) |
+| `source` | string | 데이터 소스 (콤마 구분) |
+| `sort_by` | string | 정렬 기준 (datetime, cloudCover, created_at) |
+| `sort_order` | string | 정렬 순서 (asc, desc) |
+
+- **동적 SQL 쿼리 빌더**: SQLite `json_extract()`를 활용한 메타데이터 필터링
+- **데이터 소스 API**: `GET /images/sources` - 수집된 데이터 소스 목록 조회
+- **안전한 파라미터 바인딩**: SQL 인젝션 방지
+
+**프론트엔드 필터 UI**:
+
+| 컴포넌트 | 기능 |
+|----------|------|
+| 날짜 범위 필터 | 시작/종료 날짜 선택 |
+| 구름량 슬라이더 | 0-100% 범위 설정 |
+| 데이터 소스 체크박스 | 다중 소스 선택 (API 연동) |
+| 정렬 드롭다운 | 촬영일시, 구름량, 등록일 정렬 |
+| 정렬 순서 토글 | 오름차순/내림차순 전환 |
+
+```typescript
+// 필터 상태 인터페이스
+interface FilterState {
+  dateRange?: { start: string; end: string };
+  cloudCover?: number;
+  sources?: string[];
+  sortBy?: string;
+  sortOrder?: string;
+}
+```
+
+### 수정됨 (Fixed)
+
+- **DrawControl 타입 오류**: OpenLayers `DrawEvent` 타입 정의 수정
+- **MapComponent EPSG 조회**: `fromEPSGCode` 반환 타입 처리 개선
+- **AuthContext User 인터페이스**: `country`, `language` 필드 추가
+
+### 관련 파일
+
+| 영역 | 파일 | 변경 내용 |
+|------|------|-----------|
+| Backend | `packages/server/src/images.ts` | 필터링 API 완전 재작성 |
+| Backend | `packages/server/src/index.ts` | 중복 코드 제거 |
+| Frontend | `packages/client/src/components/SearchFilters.tsx` | 필터 UI 완전 재작성 |
+| Frontend | `packages/client/src/components/Sidebar.tsx` | 필터 파라미터 연동 |
+| Frontend | `packages/client/src/components/DrawControl.tsx` | 타입 오류 수정 |
+| Frontend | `packages/client/src/components/MapComponent.tsx` | EPSG 반환 타입 수정 |
+
+---
+
 ## [0.3.0] - 2025-02-07
 
 ### 추가됨 (Added)

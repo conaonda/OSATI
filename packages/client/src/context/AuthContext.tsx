@@ -4,6 +4,8 @@ interface User {
   id: string;
   email: string;
   name: string;
+  country?: string;
+  language?: string;
 }
 
 interface AuthContextType {

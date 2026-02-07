@@ -1,6 +1,6 @@
 # OSATI 시스템 현황 및 요구사항
 
-> **현재 버전**: 0.3.0  
+> **현재 버전**: 0.4.0  
 
 ## 시스템 개요
 
@@ -37,9 +37,27 @@ OSATI(Open Satellite Imagery)는 공개 위성 이미지를 수집, 관리, 시�
 
 ---
 
-## 구현 완료 기능 (v0.3.0)
+## 구현 완료 기능 (v0.4.0)
 
-### 1. 다중 위성 데이터 수집 (Crawler)
+### 1. 검색 및 필터 시스템 (NEW)
+
+이미지 검색 API가 다양한 필터링 옵션을 지원합니다.
+
+| 필터 | 설명 | API 파라미터 |
+|------|------|--------------|
+| 날짜 범위 | 촬영 시작/종료 날짜 | `start_date`, `end_date` |
+| 구름량 | 최대 구름 비율 (0-100%) | `max_cloud_cover` |
+| 데이터 소스 | Sentinel-2, Landsat 등 | `source` (콤마 구분) |
+| 정렬 기준 | 촬영일, 구름량, 등록일 | `sort_by` |
+| 정렬 순서 | 오름차순/내림차순 | `sort_order` |
+
+**프론트엔드 UI**:
+- 날짜 범위 선택기
+- 구름량 슬라이더 (0-100%)
+- 데이터 소스 체크박스 (API 동적 로드)
+- 정렬 옵션 드롭다운
+
+### 2. 다중 위성 데이터 수집 (Crawler)
 
 5개의 공개 위성 데이터 소스에서 자동으로 이미지 메타데이터를 수집합니다.
 
@@ -59,7 +77,7 @@ OSATI(Open Satellite Imagery)는 공개 위성 이미지를 수집, 관리, 시�
 - 수집 통계 로깅
 - Rate Limiting (소스 간 1초 대기)
 
-### 2. 인증 시스템 (Authentication)
+### 3. 인증 시스템 (Authentication)
 
 JWT 기반의 사용자 인증 시스템이 구현되어 있습니다.
 
@@ -75,7 +93,7 @@ JWT 기반의 사용자 인증 시스템이 구현되어 있습니다.
 - JWT 토큰 발급 및 검증
 - 국가/언어 정보 저장
 
-### 3. 데이터베이스 (Database)
+### 4. 데이터베이스 (Database)
 
 SQLite with WAL 모드를 사용합니다.
 
@@ -87,7 +105,7 @@ SQLite with WAL 모드를 사용합니다.
 | `collection_items` | 컬렉션-이미지 매핑 | collection_id, image_id |
 | `stars` | 즐겨찾기 | user_id, image_id |
 
-### 4. API 서버 (Server)
+### 5. API 서버 (Server)
 
 ElysiaJS 기반 RESTful API입니다.
 
@@ -103,7 +121,7 @@ ElysiaJS 기반 RESTful API입니다.
 - Swagger 문서 자동 생성 (`/swagger`)
 - 요청 유효성 검증
 
-### 5. 클라이언트 UI (Client)
+### 6. 클라이언트 UI (Client)
 
 React + Vite 기반 프론트엔드입니다.
 
@@ -149,9 +167,13 @@ Response: { user }
 ### 이미지 API (`/images`)
 
 ```typescript
-// 목록 조회
-GET /images?limit=50&start_date=&end_date=&max_cloud_cover=
+// 목록 조회 (필터링 지원)
+GET /images?limit=50&start_date=&end_date=&max_cloud_cover=&source=&sort_by=&sort_order=
 Response: [{ id, url, type, title, metadata, created_at }]
+
+// 데이터 소스 목록
+GET /images/sources
+Response: { sources: ["sentinel-2-l2a", "landsat-c2-l2", ...] }
 
 // 이미지 추가
 POST /images
@@ -201,14 +223,14 @@ Body: { image_id }
 
 ## 향후 개선 사항 (Roadmap)
 
-### 단기 (v0.4.0)
+### 단기 (v0.5.0)
 
-- [ ] **검색 필터 강화**: 날짜, 구름량, 데이터 소스별 필터링
-- [ ] **이미지 상세 페이지**: 메타데이터 상세 보기
+- [ ] **이미지 상세 모달**: 메타데이터 상세 보기, 밴드 정보
 - [ ] **컬렉션 공유**: 공개 컬렉션 URL 공유
-- [ ] **썸네일 생성**: 이미지 미리보기
+- [ ] **썸네일 최적화**: 이미지 미리보기 개선
+- [ ] **URL 상태 동기화**: 필터 상태 URL 저장
 
-### 중기 (v0.5.0)
+### 중기 (v0.6.0 - v0.8.0)
 
 - [ ] **OAuth 통합**: Google/GitHub 소셜 로그인
 - [ ] **알림 시스템**: 새 이미지 수집 알림
@@ -228,6 +250,7 @@ Body: { image_id }
 
 | 버전 | 날짜 | 주요 변경 |
 |------|------|-----------|
+| 0.4.0 | 2025-02-07 | 검색 및 필터 강화, 정렬 기능 |
 | 0.3.0 | 2025-02-07 | 다중 위성 데이터 소스, 지도 버그 수정 |
 | 0.2.0 | 2025-02-07 | 인증 시스템, DB 스키마, 기술 문서 |
 | 0.1.0 | 2025-02-06 | 초기 구조, 기본 기능 |

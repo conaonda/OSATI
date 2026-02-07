@@ -1,22 +1,108 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Search, Calendar, Cloud, X } from 'lucide-react';
+import { Search, Calendar, Cloud, Satellite, ArrowUpDown, ChevronDown, ChevronUp } from 'lucide-react';
+
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+
+interface DataSource {
+  id: string;
+  name: string;
+  dataType: string;
+  platform: string;
+}
 
 interface SearchFiltersProps {
-  onSearch: (filters: any) => void;
+  onSearch: (filters: FilterState) => void;
+}
+
+export interface FilterState {
+  dateRange?: { start: string; end: string };
+  cloudCover?: number;
+  sources?: string[];
+  sortBy?: string;
+  sortOrder?: string;
 }
 
 export function SearchFilters({ onSearch }: SearchFiltersProps) {
   const { t } = useTranslation();
   const [dateRange, setDateRange] = useState({ start: '', end: '' });
-  const [cloudCover, setCloudCover] = useState(10);
+  const [cloudCover, setCloudCover] = useState(100);
   const [isExpanded, setIsExpanded] = useState(false);
+  
+  // 데이터 소스 관련 상태
+  const [availableSources, setAvailableSources] = useState<DataSource[]>([]);
+  const [selectedSources, setSelectedSources] = useState<string[]>([]);
+  const [loadingSources, setLoadingSources] = useState(false);
+  
+  // 정렬 관련 상태
+  const [sortBy, setSortBy] = useState<string>('datetime');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
+
+  // 데이터 소스 목록 불러오기
+  useEffect(() => {
+    const fetchSources = async () => {
+      setLoadingSources(true);
+      try {
+        const res = await fetch(`${API_URL}/images/sources`);
+        if (res.ok) {
+          const data = await res.json();
+          setAvailableSources(data);
+        }
+      } catch (e) {
+        console.error('Failed to fetch sources:', e);
+      } finally {
+        setLoadingSources(false);
+      }
+    };
+    fetchSources();
+  }, []);
+
+  // 소스 선택 토글
+  const toggleSource = (sourceId: string) => {
+    setSelectedSources(prev => 
+      prev.includes(sourceId) 
+        ? prev.filter(id => id !== sourceId)
+        : [...prev, sourceId]
+    );
+  };
+
+  // 전체 선택/해제
+  const toggleAllSources = () => {
+    if (selectedSources.length === availableSources.length) {
+      setSelectedSources([]);
+    } else {
+      setSelectedSources(availableSources.map(s => s.id));
+    }
+  };
 
   const handleSearch = () => {
     onSearch({
       dateRange,
-      cloudCover
+      cloudCover,
+      sources: selectedSources.length > 0 ? selectedSources : undefined,
+      sortBy,
+      sortOrder
     });
+  };
+
+  const handleReset = () => {
+    setDateRange({ start: '', end: '' });
+    setCloudCover(100);
+    setSelectedSources([]);
+    setSortBy('datetime');
+    setSortOrder('desc');
+    onSearch({});
+  };
+
+  // 데이터 타입별 아이콘/색상
+  const getDataTypeStyle = (dataType: string) => {
+    switch (dataType) {
+      case 'optical': return 'bg-green-900/50 border-green-700';
+      case 'sar': return 'bg-purple-900/50 border-purple-700';
+      case 'dem': return 'bg-orange-900/50 border-orange-700';
+      case 'aerial': return 'bg-blue-900/50 border-blue-700';
+      default: return 'bg-gray-900/50 border-gray-700';
+    }
   };
 
   return (
@@ -28,6 +114,7 @@ export function SearchFilters({ onSearch }: SearchFiltersProps) {
         >
           <Search size={16} />
           {t('Advanced Search')}
+          {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
         </button>
       </div>
 
@@ -36,7 +123,7 @@ export function SearchFilters({ onSearch }: SearchFiltersProps) {
           {/* Date Range */}
           <div>
             <label className="flex items-center gap-2 text-xs font-bold text-gray-400 mb-2">
-              <Calendar size={14} /> Date Range
+              <Calendar size={14} /> {t('Date Range')}
             </label>
             <div className="flex gap-2">
               <input 
@@ -57,7 +144,7 @@ export function SearchFilters({ onSearch }: SearchFiltersProps) {
           {/* Cloud Cover */}
           <div>
             <label className="flex items-center gap-2 text-xs font-bold text-gray-400 mb-2">
-              <Cloud size={14} /> Max Cloud Cover: {cloudCover}%
+              <Cloud size={14} /> {t('Max Cloud Cover')}: {cloudCover}%
             </label>
             <input 
               type="range" 
@@ -69,22 +156,93 @@ export function SearchFilters({ onSearch }: SearchFiltersProps) {
             />
           </div>
 
-          <div className="flex justify-end gap-2 pt-2">
+          {/* Data Sources */}
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <label className="flex items-center gap-2 text-xs font-bold text-gray-400">
+                <Satellite size={14} /> {t('Data Sources')}
+              </label>
+              {availableSources.length > 0 && (
+                <button 
+                  onClick={toggleAllSources}
+                  className="text-xs text-blue-400 hover:text-blue-300"
+                >
+                  {selectedSources.length === availableSources.length ? t('Deselect All') : t('Select All')}
+                </button>
+              )}
+            </div>
+            
+            {loadingSources ? (
+              <div className="text-xs text-gray-500">{t('Loading')}...</div>
+            ) : availableSources.length === 0 ? (
+              <div className="text-xs text-gray-500">{t('No sources available')}</div>
+            ) : (
+              <div className="grid grid-cols-1 gap-1.5">
+                {availableSources.map(source => (
+                  <label 
+                    key={source.id}
+                    className={`flex items-center gap-2 p-2 rounded border cursor-pointer transition-colors ${
+                      selectedSources.includes(source.id) 
+                        ? getDataTypeStyle(source.dataType)
+                        : 'bg-[#222] border-[#444] hover:border-[#555]'
+                    }`}
+                  >
+                    <input 
+                      type="checkbox"
+                      checked={selectedSources.includes(source.id)}
+                      onChange={() => toggleSource(source.id)}
+                      className="accent-blue-500"
+                    />
+                    <div className="flex-1 min-w-0">
+                      <div className="text-xs font-medium truncate">{source.name || source.platform}</div>
+                      <div className="text-[10px] text-gray-500">{source.dataType}</div>
+                    </div>
+                  </label>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Sort Options */}
+          <div>
+            <label className="flex items-center gap-2 text-xs font-bold text-gray-400 mb-2">
+              <ArrowUpDown size={14} /> {t('Sort By')}
+            </label>
+            <div className="flex gap-2">
+              <select 
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value)}
+                className="flex-1 bg-[#222] border border-[#444] rounded p-2 text-sm text-white"
+              >
+                <option value="datetime">{t('Capture Date')}</option>
+                <option value="cloudCover">{t('Cloud Cover')}</option>
+                <option value="created_at">{t('Added Date')}</option>
+              </select>
+              <button
+                onClick={() => setSortOrder(prev => prev === 'asc' ? 'desc' : 'asc')}
+                className={`px-3 py-2 bg-[#222] border border-[#444] rounded text-sm hover:border-[#555] ${
+                  sortOrder === 'asc' ? 'text-blue-400' : 'text-white'
+                }`}
+                title={sortOrder === 'asc' ? t('Ascending') : t('Descending')}
+              >
+                {sortOrder === 'asc' ? '↑' : '↓'}
+              </button>
+            </div>
+          </div>
+
+          {/* Action Buttons */}
+          <div className="flex justify-end gap-2 pt-2 border-t border-[#333]">
             <button 
-              onClick={() => {
-                setDateRange({ start: '', end: '' });
-                setCloudCover(10);
-                onSearch({});
-              }}
+              onClick={handleReset}
               className="px-3 py-1.5 text-xs text-gray-400 hover:text-white"
             >
-              Reset
+              {t('Reset')}
             </button>
             <button 
               onClick={handleSearch}
               className="px-4 py-1.5 bg-blue-600 text-white rounded text-xs font-bold hover:bg-blue-500"
             >
-              Apply Filters
+              {t('Apply Filters')}
             </button>
           </div>
         </div>

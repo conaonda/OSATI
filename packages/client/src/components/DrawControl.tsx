@@ -4,6 +4,7 @@ import VectorSource from 'ol/source/Vector';
 import VectorLayer from 'ol/layer/Vector';
 import { Style, Stroke, Fill, Circle as CircleStyle } from 'ol/style';
 import { Map } from 'ol';
+import type BaseLayer from 'ol/layer/Base';
 
 interface DrawControlProps {
   map: Map | null;
@@ -13,7 +14,7 @@ interface DrawControlProps {
 
 export function DrawControl({ map, onDrawEnd, active }: DrawControlProps) {
   const sourceRef = useRef(new VectorSource());
-  const layerRef = useRef<VectorLayer<VectorSource> | null>(null);
+  const layerRef = useRef<BaseLayer | null>(null);
   const drawRef = useRef<Draw | null>(null);
 
   useEffect(() => {
@@ -21,7 +22,7 @@ export function DrawControl({ map, onDrawEnd, active }: DrawControlProps) {
 
     // Create layer if not exists
     if (!layerRef.current) {
-      layerRef.current = new VectorLayer({
+      const layer = new VectorLayer({
         source: sourceRef.current,
         style: new Style({
           fill: new Fill({ color: 'rgba(255, 255, 255, 0.2)' }),
@@ -32,7 +33,8 @@ export function DrawControl({ map, onDrawEnd, active }: DrawControlProps) {
           }),
         }),
       });
-      map.addLayer(layerRef.current);
+      layerRef.current = layer;
+      map.addLayer(layer);
     }
 
     if (active) {
@@ -44,11 +46,6 @@ export function DrawControl({ map, onDrawEnd, active }: DrawControlProps) {
       draw.on('drawend', (event) => {
         const geometry = event.feature.getGeometry();
         if (geometry) {
-          // Get GeoJSON coordinates
-          const coords = (geometry as any).getCoordinates();
-          // Transform to LonLat if needed, but OL usually handles view proj
-          // Here we assume view is WebMercator, so we might need transform to EPSG:4326
-          // But for now, just pass the geometry object
           onDrawEnd(geometry);
         }
       });

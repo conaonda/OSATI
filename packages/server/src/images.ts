@@ -2,22 +2,103 @@ import { Elysia, t } from 'elysia';
 import { DB } from './db';
 
 export const images = new Elysia({ prefix: '/images' })
+  // GET /images/sources - 사용 가능한 데이터 소스 목록
+  .get('/sources', () => {
+    const sources = DB.query(`
+      SELECT DISTINCT 
+        json_extract(metadata, '$.sourceId') as id,
+        json_extract(metadata, '$.sourceName') as name,
+        json_extract(metadata, '$.dataType') as dataType,
+        json_extract(metadata, '$.platform') as platform
+      FROM images 
+      WHERE metadata IS NOT NULL
+        AND json_extract(metadata, '$.sourceId') IS NOT NULL
+      ORDER BY json_extract(metadata, '$.sourceName')
+    `).all();
+    return sources;
+  })
+  
+  // GET /images - 이미지 목록 조회 (필터링, 정렬 지원)
   .get('/', ({ query }) => {
     const limit = Number(query.limit) || 20;
     const offset = Number(query.offset) || 0;
+    const startDate = query.start_date;
+    const endDate = query.end_date;
+    const maxCloudCover = query.max_cloud_cover !== undefined ? Number(query.max_cloud_cover) : undefined;
+    const source = query.source;
+    const sortBy = query.sort_by || 'created_at';
+    const sortOrder = query.sort_order || 'desc';
     
-    return DB.query(`
-      SELECT * FROM images 
-      ORDER BY created_at DESC 
-      LIMIT $limit OFFSET $offset
-    `).all({ $limit: limit, $offset: offset });
+    // 동적 SQL 쿼리 구성
+    let sql = `SELECT * FROM images WHERE 1=1`;
+    const params: Record<string, any> = {};
+    
+    // 날짜 범위 필터
+    if (startDate) {
+      sql += ` AND json_extract(metadata, '$.datetime') >= $start_date`;
+      params.$start_date = startDate;
+    }
+    if (endDate) {
+      // 종료일은 해당 날짜의 끝까지 포함
+      sql += ` AND json_extract(metadata, '$.datetime') <= $end_date`;
+      params.$end_date = endDate + 'T23:59:59Z';
+    }
+    
+    // 구름량 필터 (광학 이미지에만 적용)
+    if (maxCloudCover !== undefined) {
+      sql += ` AND (
+        json_extract(metadata, '$.cloudCover') IS NULL 
+        OR CAST(json_extract(metadata, '$.cloudCover') AS REAL) <= $max_cloud_cover
+      )`;
+      params.$max_cloud_cover = maxCloudCover;
+    }
+    
+    // 데이터 소스 필터 (콤마로 구분된 여러 소스 지원)
+    if (source) {
+      const sources = source.split(',').map(s => s.trim()).filter(s => s);
+      if (sources.length > 0) {
+        const placeholders = sources.map((_, i) => `$source${i}`).join(',');
+        sql += ` AND json_extract(metadata, '$.sourceId') IN (${placeholders})`;
+        sources.forEach((s, i) => {
+          params[`$source${i}`] = s;
+        });
+      }
+    }
+    
+    // 정렬
+    const validSortFields = ['datetime', 'cloudCover', 'created_at'];
+    const safeSortBy = validSortFields.includes(sortBy) ? sortBy : 'created_at';
+    const safeSortOrder = sortOrder.toLowerCase() === 'asc' ? 'ASC' : 'DESC';
+    
+    if (safeSortBy === 'datetime') {
+      sql += ` ORDER BY json_extract(metadata, '$.datetime') ${safeSortOrder}`;
+    } else if (safeSortBy === 'cloudCover') {
+      sql += ` ORDER BY CAST(json_extract(metadata, '$.cloudCover') AS REAL) ${safeSortOrder}`;
+    } else {
+      sql += ` ORDER BY created_at ${safeSortOrder}`;
+    }
+    
+    // 페이지네이션
+    sql += ` LIMIT $limit OFFSET $offset`;
+    params.$limit = limit;
+    params.$offset = offset;
+    
+    return DB.query(sql).all(params);
   }, {
     query: t.Object({
       limit: t.Optional(t.Numeric()),
-      offset: t.Optional(t.Numeric())
+      offset: t.Optional(t.Numeric()),
+      start_date: t.Optional(t.String()),
+      end_date: t.Optional(t.String()),
+      max_cloud_cover: t.Optional(t.Numeric()),
+      source: t.Optional(t.String()),
+      sort_by: t.Optional(t.String()),
+      sort_order: t.Optional(t.String())
     })
   })
-    .post('/', async ({ body, set }) => {
+  
+  // POST /images - 이미지 추가
+  .post('/', async ({ body, set }) => {
     const { url, type, title, metadata } = body;
     
     // Validation
