@@ -69,8 +69,9 @@ osati/
 │   ├── server/     # ElysiaJS + SQLite 백엔드
 │   └── crawler/    # STAC API 크롤러
 ├── docs/
-│   └── technical/  # 기술 문서
-└── REQUIREMENTS.md # 상세 시스템 명세
+│   ├── guidelines/ # 개발 업무 지침 (프로세스, 가이드)
+│   └── specs/      # 시스템 요구사항 규격서 (Living Docs)
+└── docs/specs/system_requirements.md # 상세 시스템 명세
 ```
 
 ## 기술 스택
@@ -87,11 +88,11 @@ osati/
 
 | 문서 | 설명 |
 |------|------|
-| [REQUIREMENTS.md](./REQUIREMENTS.md) | 시스템 현황 및 상세 명세 |
+| [System Requirements](./docs/specs/system_requirements.md) | 시스템 현황 및 상세 명세 (Living Spec) |
 | [CHANGELOG.md](./CHANGELOG.md) | 버전별 변경 이력 |
 | [ROADMAP.md](./ROADMAP.md) | v1.0 마일스톤 로드맵 |
-| [docs/VERSION_RELEASE_CHECKLIST.md](./docs/VERSION_RELEASE_CHECKLIST.md) | 버전 릴리스 체크리스트 |
-| [docs/technical/](./docs/technical/) | 기술 문서 (인증, DB, 크롤러, 지도) |
+| [Release Checklist](./docs/guidelines/version_release_checklist.md) | 버전 릴리스 체크리스트 |
+| [Technical Specs](./docs/specs/technical/) | 기술 문서 (인증, DB, 크롤러, 지도) |
 
 ## 라이선스
 

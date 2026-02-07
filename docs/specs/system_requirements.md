@@ -203,10 +203,10 @@ Body: { image_id }
 
 | 문서 | 설명 |
 |------|------|
-| [`docs/technical/authentication.md`](./docs/technical/authentication.md) | 인증 시스템 아키텍처 |
-| [`docs/technical/database.md`](./docs/technical/database.md) | 데이터베이스 스키마 |
-| [`docs/technical/crawler.md`](./docs/technical/crawler.md) | 크롤러 다중 소스 아키텍처 |
-| [`docs/technical/map-visualization.md`](./docs/technical/map-visualization.md) | 지도 시각화 및 좌표계 변환 |
+| [`technical/authentication.md`](./technical/authentication.md) | 인증 시스템 아키텍처 |
+| [`technical/database.md`](./technical/database.md) | 데이터베이스 스키마 |
+| [`technical/crawler.md`](./technical/crawler.md) | 크롤러 다중 소스 아키텍처 |
+| [`technical/map-visualization.md`](./technical/map-visualization.md) | 지도 시각화 및 좌표계 변환 |
 
 ---
 
@@ -255,4 +255,4 @@ Body: { image_id }
 | 0.2.0 | 2025-02-07 | 인증 시스템, DB 스키마, 기술 문서 |
 | 0.1.0 | 2025-02-06 | 초기 구조, 기본 기능 |
 
-자세한 변경 이력은 [CHANGELOG.md](./CHANGELOG.md)를 참조하세요.
+자세한 변경 이력은 [CHANGELOG.md](../../CHANGELOG.md)를 참조하세요.
