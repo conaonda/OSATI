@@ -89,6 +89,8 @@ osati/
 |------|------|
 | [REQUIREMENTS.md](./REQUIREMENTS.md) | 시스템 현황 및 상세 명세 |
 | [CHANGELOG.md](./CHANGELOG.md) | 버전별 변경 이력 |
+| [ROADMAP.md](./ROADMAP.md) | v1.0 마일스톤 로드맵 |
+| [docs/VERSION_RELEASE_CHECKLIST.md](./docs/VERSION_RELEASE_CHECKLIST.md) | 버전 릴리스 체크리스트 |
 | [docs/technical/](./docs/technical/) | 기술 문서 (인증, DB, 크롤러, 지도) |
 
 ## 라이선스
