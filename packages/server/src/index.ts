@@ -20,9 +20,8 @@ export const app = new Elysia()
   .use(stats)
   .get('/', () => 'Hello from OSATI Server');
 
-if (import.meta.main) {
-  app.listen(3000);
-  console.log(`🦊 Elysia is running at ${app.server?.hostname}:${app.server?.port}`);
-}
+// Force listen for testing
+app.listen(3000);
+console.log(`🦊 Elysia is running at ${app.server?.hostname}:${app.server?.port}`);
 
 export type App = typeof app;

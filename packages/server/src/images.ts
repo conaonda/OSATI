@@ -97,6 +97,102 @@ export const images = new Elysia({ prefix: '/images' })
     })
   })
   
+  // GET /images/:id - 개별 이미지 조회
+  .get('/:id', ({ params, set }) => {
+    const image = DB.query('SELECT * FROM images WHERE id = $id').get({ $id: params.id }) as any;
+    if (!image) {
+      set.status = 404;
+      return { error: 'Image not found' };
+    }
+    return image;
+  }, {
+    params: t.Object({ id: t.Numeric() })
+  })
+
+  // GET /images/:id/download - GeoTIFF 다운로드 (리다이렉트)
+  .get('/:id/download', ({ params, set, redirect }) => {
+    const image = DB.query('SELECT * FROM images WHERE id = $id').get({ $id: params.id }) as any;
+    if (!image) {
+      set.status = 404;
+      return { error: 'Image not found' };
+    }
+    // 원본 COG URL로 리다이렉트
+    return redirect(image.url);
+  }, {
+    params: t.Object({ id: t.Numeric() })
+  })
+
+  // GET /images/:id/export - 메타데이터 내보내기 (GeoJSON/CSV)
+  .get('/:id/export', ({ params, query, set }) => {
+    const format = query.format || 'geojson';
+    const image = DB.query('SELECT * FROM images WHERE id = $id').get({ $id: params.id }) as any;
+    
+    if (!image) {
+      set.status = 404;
+      return { error: 'Image not found' };
+    }
+
+    // Parse metadata if string
+    const metadata = typeof image.metadata === 'string' 
+      ? JSON.parse(image.metadata) 
+      : (image.metadata || {});
+
+    if (format === 'csv') {
+      // CSV 형식
+      const headers = 'id,title,source,datetime,cloud_cover,bbox,thumbnail_url,asset_url';
+      const bbox = metadata.bbox ? JSON.stringify(metadata.bbox) : '';
+      const row = [
+        image.id,
+        `"${(image.title || '').replace(/"/g, '""')}"`,
+        metadata.sourceId || '',
+        metadata.datetime || '',
+        metadata.cloudCover ?? '',
+        `"${bbox}"`,
+        image.thumbnail_url || '',
+        image.url
+      ].join(',');
+      
+      set.headers['Content-Type'] = 'text/csv; charset=utf-8';
+      set.headers['Content-Disposition'] = `attachment; filename="image_${image.id}.csv"`;
+      return headers + '\n' + row;
+    } else {
+      // GeoJSON 형식 (기본값)
+      const geometry = metadata.geometry || metadata.footprint || (metadata.bbox ? {
+        type: 'Polygon',
+        coordinates: [[
+          [metadata.bbox[0], metadata.bbox[1]],
+          [metadata.bbox[2], metadata.bbox[1]],
+          [metadata.bbox[2], metadata.bbox[3]],
+          [metadata.bbox[0], metadata.bbox[3]],
+          [metadata.bbox[0], metadata.bbox[1]]
+        ]]
+      } : null);
+
+      const geojson = {
+        type: 'Feature',
+        geometry: geometry,
+        properties: {
+          id: image.id,
+          title: image.title,
+          source: metadata.sourceId,
+          sourceName: metadata.sourceName,
+          datetime: metadata.datetime,
+          cloud_cover: metadata.cloudCover,
+          platform: metadata.platform,
+          thumbnail_url: image.thumbnail_url,
+          asset_url: image.url
+        }
+      };
+      
+      set.headers['Content-Type'] = 'application/geo+json; charset=utf-8';
+      set.headers['Content-Disposition'] = `attachment; filename="image_${image.id}.geojson"`;
+      return geojson;
+    }
+  }, {
+    params: t.Object({ id: t.Numeric() }),
+    query: t.Object({ format: t.Optional(t.String()) })
+  })
+
   // POST /images - 이미지 추가
   .post('/', async ({ body, set }) => {
     const { url, type, title, metadata, thumbnail_url } = body;
