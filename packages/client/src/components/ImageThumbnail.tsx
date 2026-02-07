@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { ImageOff, Loader2 } from 'lucide-react';
 
 interface ImageThumbnailProps {
@@ -10,6 +10,11 @@ interface ImageThumbnailProps {
 export function ImageThumbnail({ src, alt, className = '' }: ImageThumbnailProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+
+  useEffect(() => {
+    setLoading(true);
+    setError(false);
+  }, [src]);
 
   if (!src || error) {
     return (
