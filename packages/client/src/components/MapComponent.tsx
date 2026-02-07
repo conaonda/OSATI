@@ -18,7 +18,7 @@ import { DrawControl } from './DrawControl';
 import { Pencil, Eraser, Bug } from 'lucide-react'; // Added Bug icon
 import proj4 from 'proj4';
 import { register } from 'ol/proj/proj4';
-import { fromLonLat } from 'ol/proj';
+import { transformExtent } from 'ol/proj';
 import { setEPSGLookup } from 'ol/proj/proj4';
 
 // Register proj4 with OpenLayers
@@ -246,9 +246,35 @@ export function MapComponent({ cogUrl, vizParams, onSelectImage }: MapProps) {
     layerRef.current = layer;
     mapInstance.current.addLayer(layer);
 
-    // Zoom to extent
+    // Zoom to extent - transform from source CRS to map CRS
     source.getView().then((viewConfig) => {
-      mapInstance.current?.getView().fit(viewConfig.extent!, { padding: [50, 50, 50, 50] });
+      if (!mapInstance.current || !viewConfig.extent) return;
+      
+      // viewConfig contains the extent in the source's native CRS (e.g., UTM)
+      // and the projection info. We need to transform to map's CRS (EPSG:3857)
+      const sourceProjection = viewConfig.projection;
+      const mapProjection = mapInstance.current.getView().getProjection();
+      
+      let extentToFit = viewConfig.extent;
+      
+      // Transform extent if projections differ
+      if (sourceProjection && sourceProjection !== mapProjection.getCode()) {
+        try {
+          extentToFit = transformExtent(
+            viewConfig.extent,
+            sourceProjection,
+            mapProjection
+          );
+          console.log(`Transformed extent from ${sourceProjection} to ${mapProjection.getCode()}`);
+        } catch (e) {
+          console.warn('Failed to transform extent, using original:', e);
+        }
+      }
+      
+      mapInstance.current.getView().fit(extentToFit, { 
+        padding: [50, 50, 50, 50],
+        duration: 500
+      });
     }).catch(e => {
        console.error("Failed to get view extent:", e);
        setIsLoading(false);

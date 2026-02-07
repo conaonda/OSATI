@@ -7,6 +7,60 @@
 
 ---
 
+## [0.3.0] - 2025-02-07
+
+### 추가됨 (Added)
+
+#### 다중 위성 데이터 소스 지원 (Multi-Source Crawler)
+크롤러가 5개의 공개 위성 데이터 소스를 지원하도록 대폭 확장되었습니다:
+
+| 데이터 소스 | 설명 | 해상도 | 데이터 타입 |
+|-------------|------|--------|-------------|
+| **Sentinel-2 L2A** | ESA 광학 위성 (대기 보정) | 10m | 광학 |
+| **Sentinel-1 GRD** | ESA SAR 레이더 위성 | 10m | SAR |
+| **Landsat C2 L2** | USGS Landsat 8/9 | 30m | 광학 |
+| **Copernicus DEM** | 전구 수치표고모델 | 30m | DEM |
+| **NAIP** | 미국 항공사진 | 1m | 항공 |
+
+- **설정 기반 아키텍처**: `packages/crawler/src/config.ts`에서 데이터 소스 설정 관리
+- **에셋 추출 우선순위**: 각 소스별 최적 에셋 키 자동 선택 (visual, vv, thumbnail 등)
+- **확장된 메타데이터**: 
+  - `sourceId`, `sourceName`, `dataType`, `resolution` 추가
+  - SAR 전용: `polarization`, `orbitState`, `relativeOrbit`
+  - 광학 전용: `cloudCover`, `sunAzimuth`, `sunElevation`
+- **수집 통계**: 소스별 수집 결과 요약 (found/saved/failed/duration)
+- **Rate Limiting**: 소스 간 1초 대기로 API 부하 방지
+
+### 수정됨 (Fixed)
+
+#### 지도 이미지 위치 이동 버그 수정
+- **문제**: 이미지 목록에서 선택 시 영상 위치와 다른 곳으로 지도가 이동
+- **원인**: GeoTIFF의 네이티브 CRS(UTM 등)를 맵 CRS(EPSG:3857)로 변환하지 않고 직접 사용
+- **해결**: `ol/proj.transformExtent`를 사용하여 소스 좌표계에서 맵 좌표계로 extent 변환
+- **관련 파일**: `packages/client/src/components/MapComponent.tsx`
+
+```typescript
+// 수정 전: 좌표계 변환 없이 직접 사용
+mapInstance.current.getView().fit(viewConfig.extent!, { padding: [50, 50, 50, 50] });
+
+// 수정 후: 소스 CRS → 맵 CRS 변환 적용
+const extentToFit = transformExtent(
+  viewConfig.extent,
+  sourceProjection,
+  mapProjection
+);
+mapInstance.current.getView().fit(extentToFit, { padding: [50, 50, 50, 50], duration: 500 });
+```
+
+### 기술 문서 (Technical Documentation)
+
+| 문서 | 변경 사항 |
+|------|-----------|
+| [`docs/technical/crawler.md`](./docs/technical/crawler.md) | 다중 소스 지원 아키텍처, 설정 구조, 확장 방법 추가 |
+| [`docs/technical/map-visualization.md`](./docs/technical/map-visualization.md) | 좌표계 변환 및 지도 시각화 기술 문서 신규 |
+
+---
+
 ## [0.2.0] - 2025-02-07
 
 ### 추가됨 (Added)

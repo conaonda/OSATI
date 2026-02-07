@@ -1,30 +1,55 @@
 # 크롤러 시스템 (Crawler System)
 
-> **버전**: 0.2.0  
-> **위치**: `packages/crawler/src/index.ts`  
+> **버전**: 0.3.0  
+> **위치**: `packages/crawler/src/index.ts`, `packages/crawler/src/config.ts`  
 > **의존성**: `node-cron`
 
 ## 개요
 
-OSATI 크롤러는 외부 STAC(SpatioTemporal Asset Catalog) API에서 위성 이미지 메타데이터를 수집하여
-OSATI 서버에 저장하는 자동화된 수집 시스템입니다.
+OSATI 크롤러는 외부 STAC(SpatioTemporal Asset Catalog) API에서 다양한 위성 이미지 메타데이터를 수집하여
+OSATI 서버에 저장하는 자동화된 **다중 소스 수집 시스템**입니다.
 
-## 아키텍처
+### v0.3.0 주요 변경사항
+
+- 5개의 공개 위성 데이터 소스 지원
+- 설정 기반 아키텍처로 확장 용이
+- 소스별 에셋 추출 우선순위 지원
+- 확장된 메타데이터 (SAR/광학 전용 필드)
+- 수집 통계 및 Rate Limiting
+
+## 지원 데이터 소스
+
+| 소스 ID | 이름 | 설명 | 해상도 | 데이터 타입 |
+|---------|------|------|--------|-------------|
+| `sentinel-2-l2a` | Sentinel-2 L2A | ESA 광학 위성 (대기 보정) | 10m | 광학 |
+| `sentinel-1-grd` | Sentinel-1 GRD | ESA SAR 레이더 위성 | 10m | SAR |
+| `landsat-c2-l2` | Landsat C2 L2 | USGS Landsat 8/9 | 30m | 광학 |
+| `cop-dem-glo-30` | Copernicus DEM | 전구 수치표고모델 | 30m | DEM |
+| `naip` | NAIP | 미국 항공사진 | 1m | 항공 |
+
+## 아키텍처 (v0.3.0)
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────┐
-│                           OSATI Crawler                                  │
+│                      OSATI Multi-Source Crawler                         │
 │                                                                          │
 │  ┌──────────────┐    ┌──────────────┐    ┌──────────────┐              │
-│  │  node-cron   │───▶│  harvest()   │───▶│  POST /images│              │
-│  │  Scheduler   │    │   Function   │    │  (to Server) │              │
+│  │  config.ts   │───▶│ harvestAll() │───▶│  POST /images│              │
+│  │ DATA_SOURCES │    │   Function   │    │  (to Server) │              │
 │  └──────────────┘    └──────────────┘    └──────────────┘              │
 │         │                   │                                           │
 │         │                   ▼                                           │
-│    ┌────┴────┐    ┌──────────────────────────────────────┐             │
-│    │ 0 * * * *│    │         STAC API Request             │             │
-│    │ (매시간) │    │  POST earth-search.aws.element84.com  │             │
-│    └─────────┘    └──────────────────────────────────────┘             │
+│    ┌────┴────────────────────────────────────────────────┐             │
+│    │              For each enabled source:               │             │
+│    │  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐ │             │
+│    │  │ Sentinel-2  │  │ Sentinel-1  │  │  Landsat    │ │             │
+│    │  │    L2A      │  │    GRD      │  │   C2 L2     │ │             │
+│    │  └─────────────┘  └─────────────┘  └─────────────┘ │             │
+│    │  ┌─────────────┐  ┌─────────────┐                  │             │
+│    │  │ Copernicus  │  │    NAIP     │                  │             │
+│    │  │    DEM      │  │  (Aerial)   │                  │             │
+│    │  └─────────────┘  └─────────────┘                  │             │
+│    └────────────────────────────────────────────────────┘             │
 │                             │                                           │
 └─────────────────────────────┼───────────────────────────────────────────┘
                               │
@@ -33,11 +58,91 @@ OSATI 서버에 저장하는 자동화된 수집 시스템입니다.
               │    Earth Search STAC API      │
               │  (Element84/AWS 호스팅)        │
               │                               │
-              │  Collections:                 │
-              │  - sentinel-2-l2a             │
-              │  - landsat-c2-l2              │
-              │  - ...                        │
+              │  인증 불필요 (공개 API)         │
               └───────────────────────────────┘
+```
+
+## 설정 구조 (config.ts)
+
+### DataSource 인터페이스
+
+각 데이터 소스는 다음 인터페이스로 정의됩니다:
+
+```typescript
+interface DataSource {
+  id: string;              // 고유 식별자
+  name: string;            // 표시 이름
+  description: string;     // 설명
+  stacApi: string;         // STAC API 엔드포인트
+  collection: string;      // STAC 컬렉션 ID
+  
+  // 필터링 옵션
+  query?: Record<string, any>;  // STAC 쿼리 필터
+  limit?: number;               // 결과 개수 제한
+  
+  // 에셋 추출 설정
+  assetKey: string;             // 우선 에셋 키 (예: 'visual', 'vv')
+  fallbackAssetKeys?: string[]; // 대체 에셋 키
+  
+  // 메타데이터 설정
+  platform: string;             // 위성/플랫폼 이름
+  dataType: 'optical' | 'sar' | 'dem' | 'aerial' | 'thermal';
+  resolution?: string;          // 해상도 정보
+  
+  // 활성화 여부
+  enabled: boolean;
+}
+```
+
+### 설정 예시
+
+```typescript
+// Sentinel-2 L2A 설정
+{
+  id: 'sentinel-2-l2a',
+  name: 'Sentinel-2 Level-2A',
+  description: 'ESA Sentinel-2 대기 보정 멀티스펙트럴 이미지 (10m 해상도)',
+  stacApi: EARTH_SEARCH_API,
+  collection: 'sentinel-2-l2a',
+  query: { 'eo:cloud_cover': { lt: 20 } },
+  limit: 10,
+  assetKey: 'visual',
+  fallbackAssetKeys: ['thumbnail', 'overview'],
+  platform: 'Sentinel-2',
+  dataType: 'optical',
+  resolution: '10m',
+  enabled: true
+}
+
+// Sentinel-1 GRD (SAR) 설정
+{
+  id: 'sentinel-1-grd',
+  name: 'Sentinel-1 GRD',
+  description: 'ESA Sentinel-1 Ground Range Detected SAR 이미지',
+  stacApi: EARTH_SEARCH_API,
+  collection: 'sentinel-1-grd',
+  query: {},  // SAR는 구름 영향 없음
+  limit: 10,
+  assetKey: 'vv',  // VV 편파
+  fallbackAssetKeys: ['vh', 'thumbnail'],
+  platform: 'Sentinel-1',
+  dataType: 'sar',
+  resolution: '10m',
+  enabled: true
+}
+```
+
+### 헬퍼 함수
+
+```typescript
+// 활성화된 소스만 반환
+function getEnabledSources(): DataSource[]
+
+// ID로 소스 검색
+function getSourceById(id: string): DataSource | undefined
+
+// 데이터 타입별 필터링
+function getSourcesByType(dataType: DataSource['dataType']): DataSource[]
 ```
 
 ## 크롤링 방식 상세
