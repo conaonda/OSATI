@@ -7,6 +7,97 @@
 
 ---
 
+## [0.7.0] - 2026-02-08
+
+### Added
+- Downloads (GeoTIFF)
+- Export (GeoJSON/CSV)
+- Collection Search/Filter
+- Basemap Selector
+- UI Improvements (Dashboard link, Source link, i18n)
+
+### Fixed
+- Thumbnail Fallback (#2)
+- Dashboard Count (#12)
+- Filter Integration
+
+### Technical
+- E2E Tests (v0.7.spec.ts)
+- Component Modularization (SearchFilters, ExportModal)
+- API Extensions
+
+---
+
+## [0.6.0] - 2025-02-07
+
+### 추가됨 (Added)
+
+#### 수집 현황 대시보드 (Collection Dashboard)
+
+전체 수집 현황을 한눈에 파악할 수 있는 대시보드 페이지가 추가되었습니다.
+
+**통계 카드 (Stats Cards)**:
+- 총 이미지 수, 금일 수집량 표시
+- 실시간 데이터 연동
+
+**차트 시각화**:
+- **소스별 분포 차트**: Recharts 기반 파이 차트로 위성 소스별 이미지 분포 표시
+- **수집 추이 차트**: 바 차트로 최근 수집 활동 추이 시각화
+
+**API 엔드포인트**:
+
+| 엔드포인트 | 설명 |
+|------------|------|
+| `GET /stats/summary` | 전체 통계 (총 이미지, 금일 수집량, 소스별 분포) |
+| `GET /stats/distribution` | 지도용 분포 데이터 (GeoJSON) |
+
+#### 공개 컬렉션 (Public Collections)
+
+컬렉션을 공개 URL로 공유할 수 있는 기능이 추가되었습니다.
+
+**주요 기능**:
+- `is_public` 플래그로 컬렉션 공개/비공개 설정
+- 비로그인 사용자도 공개 컬렉션 조회 가능
+- 고유 공유 URL 생성 (`/collections/:id`)
+- 읽기 전용 공개 뷰 모드
+
+**스키마 변경**:
+```sql
+ALTER TABLE collections ADD COLUMN is_public INTEGER DEFAULT 0;
+```
+
+### 수정됨 (Fixed)
+
+#### 썸네일 출력 오류 수정 (v0.5 이월)
+- **문제**: 영상 목록의 썸네일 영역에 이미지 미출력
+- **원인**: STAC Asset Key 매핑 오류 및 데이터 바인딩 누락
+- **해결**: 썸네일 URL 생성 로직 수정 및 Fallback 처리 강화
+
+### 기술적 변경사항 (Technical)
+
+- **새 의존성**: `recharts` - React 차트 라이브러리
+- **새 페이지**: `/dashboard` - 수집 현황 대시보드
+- **DB 스키마**: `collections.is_public` 컬럼 추가
+
+### 테스트 (Tests)
+
+- E2E 테스트 추가: `packages/client/tests/v0.6.spec.ts`
+  - 대시보드 로드 및 통계 표시 테스트
+  - 비로그인 사용자 공개 컬렉션 접근 테스트
+
+### 관련 파일
+
+| 영역 | 파일 | 변경 내용 |
+|------|------|-----------|
+| Backend | `packages/server/src/stats.ts` | 신규 통계 API |
+| Backend | `packages/server/src/collections.ts` | 공개 컬렉션 API |
+| Frontend | `packages/client/src/pages/Dashboard.tsx` | 신규 대시보드 페이지 |
+| Frontend | `packages/client/src/components/StatsCard.tsx` | 통계 카드 컴포넌트 |
+| Frontend | `packages/client/src/pages/PublicCollection.tsx` | 공개 컬렉션 뷰 |
+| Tests | `packages/client/tests/v0.6.spec.ts` | E2E 테스트 |
+
+---
+
 ## [0.5.0] - 2025-02-07
 
 ### 추가됨 (Added)
@@ -160,8 +251,8 @@ mapInstance.current.getView().fit(extentToFit, { padding: [50, 50, 50, 50], dura
 
 | 문서 | 변경 사항 |
 |------|-----------|
-| [`docs/technical/crawler.md`](./docs/technical/crawler.md) | 다중 소스 지원 아키텍처, 설정 구조, 확장 방법 추가 |
-| [`docs/technical/map-visualization.md`](./docs/technical/map-visualization.md) | 좌표계 변환 및 지도 시각화 기술 문서 신규 |
+| [`docs/specs/technical/crawler.md`](./docs/specs/technical/crawler.md) | 다중 소스 지원 아키텍처, 설정 구조, 확장 방법 추가 |
+| [`docs/specs/technical/map-visualization.md`](./docs/specs/technical/map-visualization.md) | 좌표계 변환 및 지도 시각화 기술 문서 신규 |
 
 ---
 
@@ -228,9 +319,9 @@ mapInstance.current.getView().fit(extentToFit, { padding: [50, 50, 50, 50], dura
 
 | 문서 | 설명 |
 |------|------|
-| [`docs/technical/authentication.md`](./docs/technical/authentication.md) | 인증 시스템 아키텍처 및 구현 상세 |
-| [`docs/technical/database.md`](./docs/technical/database.md) | 데이터베이스 스키마 및 관계 다이어그램 |
-| [`docs/technical/crawler.md`](./docs/technical/crawler.md) | 크롤링 방식, STAC API 연동, 스케줄링 상세 |
+| [`docs/specs/technical/authentication.md`](./docs/specs/technical/authentication.md) | 인증 시스템 아키텍처 및 구현 상세 |
+| [`docs/specs/technical/database.md`](./docs/specs/technical/database.md) | 데이터베이스 스키마 및 관계 다이어그램 |
+| [`docs/specs/technical/crawler.md`](./docs/specs/technical/crawler.md) | 크롤링 방식, STAC API 연동, 스케줄링 상세 |
 
 ---
 

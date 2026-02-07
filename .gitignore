@@ -31,6 +31,20 @@ Thumbs.db
 data/
 *.db
 *.sqlite
+*.db-shm
+*.db-wal
+
+# Playwright
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+
+# TypeScript
+*.tsbuildinfo
+
+# Agent
+.sisyphus/
 
 # Logs
 logs/

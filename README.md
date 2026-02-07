@@ -2,7 +2,7 @@
 
 > 다양한 공개 위성 데이터를 수집, 관리, 시각화하는 오픈소스 플랫폼
 
-[![Version](https://img.shields.io/badge/version-0.5.0-blue.svg)](./CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.6.0-blue.svg)](./CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](./LICENSE)
 
 ## 주요 기능

@@ -67,6 +67,47 @@ export function initDB() {
       FOREIGN KEY(image_id) REFERENCES images(id)
     )
   `);
+
+  // --- Migrations ---
+
+  // v0.6.0: Ensure collections.is_public exists
+  try {
+    const tableInfo = db.query("PRAGMA table_info(collections)").all() as any[];
+    const hasIsPublic = tableInfo.some(col => col.name === 'is_public');
+    
+    if (!hasIsPublic) {
+      console.log('Migration [v0.6]: Adding is_public column to collections table...');
+      db.run("ALTER TABLE collections ADD COLUMN is_public BOOLEAN DEFAULT 0");
+    }
+  } catch (error) {
+    console.error('Migration [v0.6] Failed (is_public):', error);
+  }
+
+  // v0.6.0: Create Statistics Views for Dashboard
+  try {
+    // View: Daily Uploads/Collection Trend
+    db.run(`
+      CREATE VIEW IF NOT EXISTS stats_daily_counts AS
+      SELECT 
+        date(created_at) as date, 
+        count(*) as count 
+      FROM images 
+      GROUP BY date(created_at)
+    `);
+
+    // View: Distribution by Satellite Platform
+    db.run(`
+      CREATE VIEW IF NOT EXISTS stats_by_platform AS
+      SELECT 
+        COALESCE(json_extract(metadata, '$.platform'), 'unknown') as platform, 
+        count(*) as count 
+      FROM images 
+      GROUP BY platform
+    `);
+    console.log('Migration [v0.6]: Statistics views verified.');
+  } catch (error) {
+    console.error('Migration [v0.6] Failed (views):', error);
+  }
   
   console.log('Database Initialized.');
 }
