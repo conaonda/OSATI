@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import { Search, Calendar, Cloud, Satellite, ArrowUpDown, ChevronDown, ChevronUp } from 'lucide-react';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
@@ -25,18 +26,49 @@ export interface FilterState {
 
 export function SearchFilters({ onSearch }: SearchFiltersProps) {
   const { t } = useTranslation();
-  const [dateRange, setDateRange] = useState({ start: '', end: '' });
-  const [cloudCover, setCloudCover] = useState(100);
-  const [isExpanded, setIsExpanded] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  
+  // Initialize state from URL params
+  const [dateRange, setDateRange] = useState({ 
+    start: searchParams.get('start_date') || '', 
+    end: searchParams.get('end_date') || '' 
+  });
+  const [cloudCover, setCloudCover] = useState(
+    searchParams.has('max_cloud_cover') ? Number(searchParams.get('max_cloud_cover')) : 100
+  );
   
   // 데이터 소스 관련 상태
   const [availableSources, setAvailableSources] = useState<DataSource[]>([]);
-  const [selectedSources, setSelectedSources] = useState<string[]>([]);
-  const [loadingSources, setLoadingSources] = useState(false);
+  const [selectedSources, setSelectedSources] = useState<string[]>(
+    searchParams.get('source') ? searchParams.get('source')!.split(',') : []
+  );
   
   // 정렬 관련 상태
-  const [sortBy, setSortBy] = useState<string>('datetime');
-  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
+  const [sortBy, setSortBy] = useState<string>(searchParams.get('sort_by') || 'datetime');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>(
+    (searchParams.get('sort_order') as 'asc' | 'desc') || 'desc'
+  );
+
+  const [isExpanded, setIsExpanded] = useState(false);
+  const [loadingSources, setLoadingSources] = useState(false);
+
+  // Trigger initial search if URL params exist
+  useEffect(() => {
+    const hasParams = Array.from(searchParams.keys()).length > 0;
+    if (hasParams) {
+      onSearch({
+        dateRange: { 
+          start: searchParams.get('start_date') || '', 
+          end: searchParams.get('end_date') || '' 
+        },
+        cloudCover: searchParams.has('max_cloud_cover') ? Number(searchParams.get('max_cloud_cover')) : 100,
+        sources: searchParams.get('source') ? searchParams.get('source')!.split(',') : undefined,
+        sortBy: searchParams.get('sort_by') || 'datetime',
+        sortOrder: (searchParams.get('sort_order') as 'asc' | 'desc') || 'desc'
+      });
+      setIsExpanded(true); // Open panel if filters are active
+    }
+  }, []); // Run once on mount
 
   // 데이터 소스 목록 불러오기
   useEffect(() => {
@@ -76,6 +108,17 @@ export function SearchFilters({ onSearch }: SearchFiltersProps) {
   };
 
   const handleSearch = () => {
+    // Update URL params
+    const params = new URLSearchParams();
+    if (dateRange.start) params.set('start_date', dateRange.start);
+    if (dateRange.end) params.set('end_date', dateRange.end);
+    if (cloudCover < 100) params.set('max_cloud_cover', String(cloudCover));
+    if (selectedSources.length > 0) params.set('source', selectedSources.join(','));
+    params.set('sort_by', sortBy);
+    params.set('sort_order', sortOrder);
+    
+    setSearchParams(params);
+
     onSearch({
       dateRange,
       cloudCover,
@@ -91,6 +134,7 @@ export function SearchFilters({ onSearch }: SearchFiltersProps) {
     setSelectedSources([]);
     setSortBy('datetime');
     setSortOrder('desc');
+    setSearchParams({}); // Clear URL params
     onSearch({});
   };
 

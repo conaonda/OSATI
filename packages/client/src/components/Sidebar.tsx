@@ -5,6 +5,9 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Collections } from './Collections';
 import { SearchFilters, FilterState } from './SearchFilters';
+import { ImageDetailModal } from './ImageDetailModal';
+import { ImageThumbnail } from './ImageThumbnail';
+import { Image } from '../types/image';
 
 interface SidebarProps {
   vizParams: { min: number; max: number; bands: number[] };
@@ -17,12 +20,22 @@ const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 export function Sidebar({ vizParams, setVizParams, onSelectImage }: SidebarProps) {
   const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<'layers' | 'library' | 'collections'>('library');
-  const [images, setImages] = useState<any[]>([]);
+  const [images, setImages] = useState<Image[]>([]);
   const [newUrl, setNewUrl] = useState('');
   const [loading, setLoading] = useState(false);
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [filters, setFilters] = useState<FilterState>({});
+  
+  // Modal State
+  const [detailImage, setDetailImage] = useState<Image | null>(null);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+
+  const openDetail = (img: Image, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setDetailImage(img);
+    setIsModalOpen(true);
+  };
 
   useEffect(() => {
     fetchImages();
@@ -124,11 +137,32 @@ export function Sidebar({ vizParams, setVizParams, onSelectImage }: SidebarProps
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               {loading ? <div>Loading...</div> : images.map((img) => (
-                <div key={img.id} onClick={() => onSelectImage(img.url)} 
-                  style={{ padding: '10px', background: '#2a2a2a', borderRadius: '6px', cursor: 'pointer', border: '1px solid #333' }}>
-                  <div style={{ fontSize: '14px', fontWeight: 'bold', marginBottom: '4px' }}>{img.title || 'Untitled'}</div>
-                  <div style={{ fontSize: '11px', color: '#666', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{img.url}</div>
-                  <div style={{ fontSize: '10px', color: '#444', marginTop: '4px' }}>{img.created_at}</div>
+                <div key={img.id} 
+                  className="group relative flex bg-[#2a2a2a] rounded-md border border-[#333] overflow-hidden hover:border-[#555] transition-colors"
+                >
+                  {/* Thumbnail - Click to open detail */}
+                  <div 
+                    className="w-20 h-20 flex-shrink-0 cursor-pointer hover:opacity-80 transition-opacity"
+                    onClick={(e) => openDetail(img, e)}
+                  >
+                    <ImageThumbnail 
+                      src={img.thumbnail_url} 
+                      alt={img.title} 
+                      className="w-full h-full"
+                    />
+                  </div>
+
+                  {/* Content - Click to select on map */}
+                  <div 
+                    className="flex-1 p-2 cursor-pointer"
+                    onClick={() => onSelectImage(img.url)}
+                  >
+                    <div style={{ fontSize: '14px', fontWeight: 'bold', marginBottom: '4px' }}>{img.title || 'Untitled'}</div>
+                    <div style={{ fontSize: '11px', color: '#666', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {typeof img.metadata === 'string' ? JSON.parse(img.metadata).sourceName || img.url : (img.metadata as any).sourceName || img.url}
+                    </div>
+                    <div style={{ fontSize: '10px', color: '#444', marginTop: '4px' }}>{new Date(img.created_at).toLocaleDateString()}</div>
+                  </div>
                 </div>
               ))}
             </div>
@@ -198,6 +232,13 @@ export function Sidebar({ vizParams, setVizParams, onSelectImage }: SidebarProps
           </button>
         )}
       </div>
+
+      <ImageDetailModal 
+        image={detailImage} 
+        isOpen={isModalOpen} 
+        onClose={() => setIsModalOpen(false)} 
+        onViewOnMap={onSelectImage} 
+      />
     </div>
   );
 }
