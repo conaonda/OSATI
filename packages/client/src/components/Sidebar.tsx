@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Layers, Image as ImageIcon, Plus, RefreshCw, LogIn, LogOut, FolderHeart } from 'lucide-react';
+import { Layers, Image as ImageIcon, Plus, RefreshCw, LogIn, LogOut, FolderHeart, LayoutDashboard } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -46,6 +46,9 @@ export function Sidebar({ vizParams, setVizParams, onSelectImage }: SidebarProps
     try {
       const queryParams = new URLSearchParams({ limit: '50' });
       
+      // 검색어
+      if (filters.q) queryParams.append('q', filters.q);
+
       // 날짜 범위 필터
       if (filters.dateRange?.start) queryParams.append('start_date', filters.dateRange.start);
       if (filters.dateRange?.end) queryParams.append('end_date', filters.dateRange.end);
@@ -118,7 +121,7 @@ export function Sidebar({ vizParams, setVizParams, onSelectImage }: SidebarProps
             <div style={{ display: 'flex', gap: '5px' }}>
               <input 
                 type="text" 
-                placeholder="Paste COG URL..." 
+                placeholder={t('paste_cog_url')} 
                 value={newUrl}
                 onChange={(e) => setNewUrl(e.target.value)}
                 style={{ flex: 1, padding: '8px', borderRadius: '4px', border: '1px solid #444', background: '#222', color: '#fff' }}
@@ -136,7 +139,7 @@ export function Sidebar({ vizParams, setVizParams, onSelectImage }: SidebarProps
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              {loading ? <div>Loading...</div> : images.map((img) => (
+              {loading ? <div>{t('loading')}</div> : images.map((img) => (
                 <div key={img.id} 
                   className="group relative flex bg-[#2a2a2a] rounded-md border border-[#333] overflow-hidden hover:border-[#555] transition-colors"
                 >
@@ -147,7 +150,7 @@ export function Sidebar({ vizParams, setVizParams, onSelectImage }: SidebarProps
                   >
                     <ImageThumbnail 
                       src={img.thumbnail_url} 
-                      alt={img.title} 
+                      alt={img.title || t('untitled')} 
                       className="w-full h-full"
                     />
                   </div>
@@ -157,7 +160,7 @@ export function Sidebar({ vizParams, setVizParams, onSelectImage }: SidebarProps
                     className="flex-1 p-2 cursor-pointer"
                     onClick={() => onSelectImage(img.url)}
                   >
-                    <div style={{ fontSize: '14px', fontWeight: 'bold', marginBottom: '4px' }}>{img.title || 'Untitled'}</div>
+                    <div style={{ fontSize: '14px', fontWeight: 'bold', marginBottom: '4px' }}>{img.title || t('untitled')}</div>
                     <div style={{ fontSize: '11px', color: '#666', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {typeof img.metadata === 'string' ? JSON.parse(img.metadata).sourceName || img.url : (img.metadata as any).sourceName || img.url}
                     </div>
@@ -170,7 +173,7 @@ export function Sidebar({ vizParams, setVizParams, onSelectImage }: SidebarProps
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
             <div>
-              <label style={{ display: 'block', marginBottom: '8px', fontSize: '12px', fontWeight: 'bold' }}>Min / Max Value</label>
+              <label style={{ display: 'block', marginBottom: '8px', fontSize: '12px', fontWeight: 'bold' }}>{t('min_max_value')}</label>
               <div style={{ display: 'flex', gap: '10px' }}>
                 <input 
                   type="number" 
@@ -188,7 +191,7 @@ export function Sidebar({ vizParams, setVizParams, onSelectImage }: SidebarProps
             </div>
 
             <div>
-              <label style={{ display: 'block', marginBottom: '8px', fontSize: '12px', fontWeight: 'bold' }}>RGB Bands (1-based)</label>
+              <label style={{ display: 'block', marginBottom: '8px', fontSize: '12px', fontWeight: 'bold' }}>{t('rgb_bands')}</label>
               <div style={{ display: 'flex', gap: '10px' }}>
                 {['R', 'G', 'B'].map((channel, idx) => (
                   <div key={channel} style={{ flex: 1 }}>
@@ -210,13 +213,20 @@ export function Sidebar({ vizParams, setVizParams, onSelectImage }: SidebarProps
             </div>
             
             <div style={{ padding: '10px', background: '#333', borderRadius: '4px', fontSize: '12px', color: '#aaa' }}>
-              {t('tip')} (Visual: 0-255 RGB=[1,2,3])
+              {t('visual_tip')}
             </div>
           </div>
         )}
       </div>
 
       <div style={{ borderTop: '1px solid #333', padding: '15px' }}>
+        <button 
+          onClick={() => navigate('/dashboard')}
+          style={{ width: '100%', marginBottom: '10px', padding: '8px', background: 'transparent', color: '#fff', border: '1px solid #444', borderRadius: '4px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
+        >
+          <LayoutDashboard size={16} /> {t('dashboard')}
+        </button>
+
         {user ? (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div style={{ fontSize: '12px', color: '#888' }}>

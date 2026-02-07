@@ -17,6 +17,7 @@ interface SearchFiltersProps {
 }
 
 export interface FilterState {
+  q?: string;
   dateRange?: { start: string; end: string };
   cloudCover?: number;
   sources?: string[];
@@ -29,6 +30,7 @@ export function SearchFilters({ onSearch }: SearchFiltersProps) {
   const [searchParams, setSearchParams] = useSearchParams();
   
   // Initialize state from URL params
+  const [q, setQ] = useState(searchParams.get('q') || '');
   const [dateRange, setDateRange] = useState({ 
     start: searchParams.get('start_date') || '', 
     end: searchParams.get('end_date') || '' 
@@ -57,6 +59,7 @@ export function SearchFilters({ onSearch }: SearchFiltersProps) {
     const hasParams = Array.from(searchParams.keys()).length > 0;
     if (hasParams) {
       onSearch({
+        q: searchParams.get('q') || '',
         dateRange: { 
           start: searchParams.get('start_date') || '', 
           end: searchParams.get('end_date') || '' 
@@ -66,7 +69,9 @@ export function SearchFilters({ onSearch }: SearchFiltersProps) {
         sortBy: searchParams.get('sort_by') || 'datetime',
         sortOrder: (searchParams.get('sort_order') as 'asc' | 'desc') || 'desc'
       });
-      setIsExpanded(true); // Open panel if filters are active
+      if (searchParams.has('start_date') || searchParams.has('max_cloud_cover') || searchParams.has('source')) {
+        setIsExpanded(true); // Open panel if advanced filters are active
+      }
     }
   }, []); // Run once on mount
 
@@ -109,17 +114,19 @@ export function SearchFilters({ onSearch }: SearchFiltersProps) {
 
   const handleSearch = () => {
     // Update URL params
-    const params = new URLSearchParams();
-    if (dateRange.start) params.set('start_date', dateRange.start);
-    if (dateRange.end) params.set('end_date', dateRange.end);
-    if (cloudCover < 100) params.set('max_cloud_cover', String(cloudCover));
-    if (selectedSources.length > 0) params.set('source', selectedSources.join(','));
+    const params = new URLSearchParams(searchParams);
+    if (q) params.set('q', q); else params.delete('q');
+    if (dateRange.start) params.set('start_date', dateRange.start); else params.delete('start_date');
+    if (dateRange.end) params.set('end_date', dateRange.end); else params.delete('end_date');
+    if (cloudCover < 100) params.set('max_cloud_cover', String(cloudCover)); else params.delete('max_cloud_cover');
+    if (selectedSources.length > 0) params.set('source', selectedSources.join(',')); else params.delete('source');
     params.set('sort_by', sortBy);
     params.set('sort_order', sortOrder);
     
     setSearchParams(params);
 
     onSearch({
+      q,
       dateRange,
       cloudCover,
       sources: selectedSources.length > 0 ? selectedSources : undefined,
@@ -129,6 +136,7 @@ export function SearchFilters({ onSearch }: SearchFiltersProps) {
   };
 
   const handleReset = () => {
+    setQ('');
     setDateRange({ start: '', end: '' });
     setCloudCover(100);
     setSelectedSources([]);
@@ -151,13 +159,30 @@ export function SearchFilters({ onSearch }: SearchFiltersProps) {
 
   return (
     <div className="bg-[#1a1a1a] border-b border-[#333] p-4 text-white">
+      {/* Search Input Area */}
+      <div className="flex gap-2 mb-3">
+        <input 
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
+          placeholder={t('search_placeholder')}
+          className="flex-1 bg-[#222] border border-[#444] rounded px-3 py-1.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 transition-colors"
+        />
+        <button 
+          onClick={handleSearch}
+          className="bg-blue-600 px-3 rounded text-white hover:bg-blue-500 transition-colors"
+          title={t('search')}
+        >
+          <Search size={16} />
+        </button>
+      </div>
+
       <div className="flex items-center gap-2 mb-2">
         <button 
           onClick={() => setIsExpanded(!isExpanded)}
-          className="flex items-center gap-2 text-sm text-gray-300 hover:text-white"
+          className="flex items-center gap-2 text-xs font-medium text-gray-400 hover:text-white transition-colors uppercase tracking-wide"
         >
-          <Search size={16} />
-          {t('Advanced Search')}
+          {t('filters')}
           {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
         </button>
       </div>
@@ -167,7 +192,7 @@ export function SearchFilters({ onSearch }: SearchFiltersProps) {
           {/* Date Range */}
           <div>
             <label className="flex items-center gap-2 text-xs font-bold text-gray-400 mb-2">
-              <Calendar size={14} /> {t('Date Range')}
+              <Calendar size={14} /> {t('date_range')}
             </label>
             <div className="flex gap-2">
               <input 
@@ -188,7 +213,7 @@ export function SearchFilters({ onSearch }: SearchFiltersProps) {
           {/* Cloud Cover */}
           <div>
             <label className="flex items-center gap-2 text-xs font-bold text-gray-400 mb-2">
-              <Cloud size={14} /> {t('Max Cloud Cover')}: {cloudCover}%
+              <Cloud size={14} /> {t('max_cloud_cover')}: {cloudCover}%
             </label>
             <input 
               type="range" 
@@ -204,22 +229,22 @@ export function SearchFilters({ onSearch }: SearchFiltersProps) {
           <div>
             <div className="flex items-center justify-between mb-2">
               <label className="flex items-center gap-2 text-xs font-bold text-gray-400">
-                <Satellite size={14} /> {t('Data Sources')}
+                <Satellite size={14} /> {t('data_sources')}
               </label>
               {availableSources.length > 0 && (
                 <button 
                   onClick={toggleAllSources}
                   className="text-xs text-blue-400 hover:text-blue-300"
                 >
-                  {selectedSources.length === availableSources.length ? t('Deselect All') : t('Select All')}
+                  {selectedSources.length === availableSources.length ? t('deselect_all') : t('select_all')}
                 </button>
               )}
             </div>
             
             {loadingSources ? (
-              <div className="text-xs text-gray-500">{t('Loading')}...</div>
+              <div className="text-xs text-gray-500">{t('loading')}...</div>
             ) : availableSources.length === 0 ? (
-              <div className="text-xs text-gray-500">{t('No sources available')}</div>
+              <div className="text-xs text-gray-500">{t('no_sources_available')}</div>
             ) : (
               <div className="grid grid-cols-1 gap-1.5">
                 {availableSources.map(source => (
@@ -250,7 +275,7 @@ export function SearchFilters({ onSearch }: SearchFiltersProps) {
           {/* Sort Options */}
           <div>
             <label className="flex items-center gap-2 text-xs font-bold text-gray-400 mb-2">
-              <ArrowUpDown size={14} /> {t('Sort By')}
+              <ArrowUpDown size={14} /> {t('sort_by')}
             </label>
             <div className="flex gap-2">
               <select 
@@ -258,16 +283,16 @@ export function SearchFilters({ onSearch }: SearchFiltersProps) {
                 onChange={(e) => setSortBy(e.target.value)}
                 className="flex-1 bg-[#222] border border-[#444] rounded p-2 text-sm text-white"
               >
-                <option value="datetime">{t('Capture Date')}</option>
-                <option value="cloudCover">{t('Cloud Cover')}</option>
-                <option value="created_at">{t('Added Date')}</option>
+                <option value="datetime">{t('capture_date')}</option>
+                <option value="cloudCover">{t('cloud_cover')}</option>
+                <option value="created_at">{t('added_date')}</option>
               </select>
               <button
                 onClick={() => setSortOrder(prev => prev === 'asc' ? 'desc' : 'asc')}
                 className={`px-3 py-2 bg-[#222] border border-[#444] rounded text-sm hover:border-[#555] ${
                   sortOrder === 'asc' ? 'text-blue-400' : 'text-white'
                 }`}
-                title={sortOrder === 'asc' ? t('Ascending') : t('Descending')}
+                title={sortOrder === 'asc' ? t('ascending') : t('descending')}
               >
                 {sortOrder === 'asc' ? '↑' : '↓'}
               </button>
@@ -280,13 +305,13 @@ export function SearchFilters({ onSearch }: SearchFiltersProps) {
               onClick={handleReset}
               className="px-3 py-1.5 text-xs text-gray-400 hover:text-white"
             >
-              {t('Reset')}
+              {t('reset')}
             </button>
             <button 
               onClick={handleSearch}
               className="px-4 py-1.5 bg-blue-600 text-white rounded text-xs font-bold hover:bg-blue-500"
             >
-              {t('Apply Filters')}
+              {t('apply_filters')}
             </button>
           </div>
         </div>
