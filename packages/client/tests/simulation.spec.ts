@@ -6,7 +6,30 @@ const report: Record<string, any> = {};
 
 const logFeedback = (persona: string, metrics: any) => {
   report[persona] = metrics;
+  // Write partial report immediately to avoid overwrite
+  writeReport();
 };
+
+const writeReport = () => {
+    const reportContent = `
+# 🧪 OSATI Simulation Feedback Report
+Generated at: ${new Date().toISOString()}
+
+${Object.entries(report).map(([persona, data]) => `
+## 👤 Persona: ${persona}
+- **Status**: ${data.errors.length === 0 ? '✅ Success' : '❌ Issues Found'}
+- **Performance**: 
+  ${Object.entries(data.performance).map(([k, v]) => `- ${k}: ${v}ms`).join('\n  ') || 'N/A'}
+- **Feedback**:
+  ${data.feedback.map((f: string) => `- ${f}`).join('\n  ')}
+- **Errors**:
+  ${data.errors.length > 0 ? data.errors.map((e: string) => `- ${e}`).join('\n  ') : 'None'}
+`).join('\n')}
+  `;
+
+  fs.writeFileSync('SIMULATION_FEEDBACK.md', reportContent);
+  console.log('Simulation Report Updated: SIMULATION_FEEDBACK.md');
+}
 
 // Helper: Random delay to simulate human interaction
 const randomDelay = async (page: Page) => await page.waitForTimeout(Math.random() * 1000 + 500);
@@ -173,23 +196,7 @@ test('Persona: The Curator', async ({ page }) => {
   }
 });
 
-test.afterAll(async () => {
-  const reportContent = `
-# 🧪 OSATI Simulation Feedback Report
-Generated at: ${new Date().toISOString()}
-
-${Object.entries(report).map(([persona, data]) => `
-## 👤 Persona: ${persona}
-- **Status**: ${data.errors.length === 0 ? '✅ Success' : '❌ Issues Found'}
-- **Performance**: 
-  ${Object.entries(data.performance).map(([k, v]) => `- ${k}: ${v}ms`).join('\n  ') || 'N/A'}
-- **Feedback**:
-  ${data.feedback.map((f: string) => `- ${f}`).join('\n  ')}
-- **Errors**:
-  ${data.errors.length > 0 ? data.errors.map((e: string) => `- ${e}`).join('\n  ') : 'None'}
-`).join('\n')}
-  `;
-
-  fs.writeFileSync('SIMULATION_FEEDBACK.md', reportContent);
-  console.log('Simulation Report Generated: SIMULATION_FEEDBACK.md');
-});
+// Remove test.afterAll as we write incrementally now
+// test.afterAll(async () => {
+//   ...
+// });
