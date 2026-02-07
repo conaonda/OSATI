@@ -1,36 +1,235 @@
-# OSATI 요구사항 및 시스템 현황
+# OSATI 시스템 현황 및 요구사항
+
+> **현재 버전**: 0.3.0  
 
 ## 시스템 개요
-OSATI는 세 가지 주요 컴포넌트로 구성된 위성 이미지 카탈로그 시스템입니다:
-1.  **크롤러 (`packages/crawler`)**: 예약된 작업(Cron)으로 Earth Search STAC API에서 Sentinel-2 이미지 메타데이터를 수집하고 데이터베이스에 저장합니다.
-2.  **서버 (`packages/server`)**: ElysiaJS 기반의 Bun 백엔드입니다. SQLite(`osati.db`)에 이미지 메타데이터를 저장합니다.
-3.  **클라이언트 (`packages/client`)**: React(Vite) 기반의 프론트엔드로, 지도 상에 이미지 카탈로그를 시각화합니다.
 
-## 현재 기능
-- **자동 수집**: 크롤러가 매시간 이미지 데이터를 가져와 업데이트합니다.
-- **이미지 카탈로그**: 데이터베이스에 이미지 URL, 제목, 타입(COG/STAC)을 저장합니다.
-- **시각화**: 프론트엔드에서 인터랙티브 지도 상에 이미지를 표시합니다.
-- **API**: 이미지를 조회하고 추가하는 간단한 REST API (`/images`)를 제공합니다.
+OSATI(Open Satellite Imagery)는 공개 위성 이미지를 수집, 관리, 시각화하는 모노레포 프로젝트입니다.
 
-## 누락된 기능 / 이슈
-- **버전 관리**: 패키지 간 버전 번호가 일관되지 않음.
-- **인증 시스템**: 로그인/회원가입 기능이 없음.
+### 아키텍처
 
-## 신규 요구사항 (v0.1.0)
-### 1. 인증 (Authentication)
-- **백엔드**:
-    - `POST /auth/register`: 신규 사용자 생성 (이메일, 비밀번호, 이름, 국가, 언어).
-    - `POST /auth/login`: 인증 및 세션/토큰(JWT) 반환.
-    - `GET /auth/me`: 현재 세션 검증.
-    - 보안 패스워드 해싱 사용 (Argon2 등).
-- **프론트엔드**:
-    - **로그인 페이지** (`/login`) 생성.
-    - 사이드바에 **로그인 버튼** 추가.
-    - 인증 상태(Token) 저장 및 요청 시 사용.
-    - **국가 선택 및 다국어 지원**:
-        - 회원가입 시 국가(미국, 한국 등) 선택 가능.
-        - 선택된 국가에 따라 UI 언어(영어, 한국어) 자동 전환.
+```
+┌─────────────────────────────────────────────────────────────────────┐
+│                           OSATI System                               │
+│                                                                      │
+│  ┌──────────────────┐  ┌──────────────────┐  ┌──────────────────┐  │
+│  │    Crawler       │  │     Server       │  │     Client       │  │
+│  │  (Bun + Cron)    │─▶│  (ElysiaJS)      │◀─│   (React/Vite)   │  │
+│  │                  │  │                  │  │                  │  │
+│  │ 5개 데이터 소스   │  │  SQLite + WAL    │  │  OpenLayers 9    │  │
+│  └──────────────────┘  └──────────────────┘  └──────────────────┘  │
+│           │                    │                      │             │
+│           ▼                    ▼                      ▼             │
+│  ┌──────────────────────────────────────────────────────────────┐  │
+│  │                    Earth Search STAC API                      │  │
+│  │              (Element84/AWS - 인증 불필요)                     │  │
+│  └──────────────────────────────────────────────────────────────┘  │
+└─────────────────────────────────────────────────────────────────────┘
+```
 
-### 2. 버전 관리
-- 모든 패키지 버전을 `0.1.0`으로 표준화.
-- `CHANGELOG.md` 유지 관리.
+### 컴포넌트
+
+| 컴포넌트 | 위치 | 기술 스택 | 설명 |
+|----------|------|-----------|------|
+| **크롤러** | `packages/crawler` | Bun, node-cron | 위성 이미지 메타데이터 자동 수집 |
+| **서버** | `packages/server` | ElysiaJS, SQLite | REST API 및 데이터베이스 |
+| **클라이언트** | `packages/client` | React, Vite, OpenLayers | 지도 기반 시각화 UI |
+
+---
+
+## 구현 완료 기능 (v0.3.0)
+
+### 1. 다중 위성 데이터 수집 (Crawler)
+
+5개의 공개 위성 데이터 소스에서 자동으로 이미지 메타데이터를 수집합니다.
+
+| 데이터 소스 | 설명 | 해상도 | 데이터 타입 | 상태 |
+|-------------|------|--------|-------------|------|
+| Sentinel-2 L2A | ESA 광학 위성 (대기 보정) | 10m | optical | ✅ 활성화 |
+| Sentinel-1 GRD | ESA SAR 레이더 위성 | 10m | sar | ✅ 활성화 |
+| Landsat C2 L2 | USGS Landsat 8/9 | 30m | optical | ✅ 활성화 |
+| Copernicus DEM | 전구 수치표고모델 | 30m | dem | ✅ 활성화 |
+| NAIP | 미국 항공사진 | 1m | aerial | ✅ 활성화 |
+
+**기능**:
+- 설정 기반 아키텍처 (`config.ts`)
+- 1시간 주기 자동 수집 (node-cron)
+- 소스별 에셋 추출 우선순위
+- 확장된 메타데이터 (SAR/광학 전용 필드)
+- 수집 통계 로깅
+- Rate Limiting (소스 간 1초 대기)
+
+### 2. 인증 시스템 (Authentication)
+
+JWT 기반의 사용자 인증 시스템이 구현되어 있습니다.
+
+| 엔드포인트 | 메소드 | 설명 | 인증 |
+|------------|--------|------|------|
+| `/auth/register` | POST | 회원가입 | 불필요 |
+| `/auth/login` | POST | 로그인 | 불필요 |
+| `/auth/me` | GET | 현재 사용자 조회 | Bearer Token |
+
+**기능**:
+- 이메일/비밀번호 인증
+- Argon2id 비밀번호 해싱 (Bun 내장)
+- JWT 토큰 발급 및 검증
+- 국가/언어 정보 저장
+
+### 3. 데이터베이스 (Database)
+
+SQLite with WAL 모드를 사용합니다.
+
+| 테이블 | 설명 | 주요 필드 |
+|--------|------|-----------|
+| `users` | 사용자 정보 | id, email, password, name, country, language |
+| `images` | 위성 이미지 메타데이터 | url, type, title, metadata(JSON), thumbnail_url |
+| `collections` | 사용자 컬렉션 | user_id, name, is_public |
+| `collection_items` | 컬렉션-이미지 매핑 | collection_id, image_id |
+| `stars` | 즐겨찾기 | user_id, image_id |
+
+### 4. API 서버 (Server)
+
+ElysiaJS 기반 RESTful API입니다.
+
+| 모듈 | 엔드포인트 | 설명 |
+|------|------------|------|
+| auth | `/auth/*` | 인증 (register, login, me) |
+| images | `/images` | 이미지 목록 조회 및 추가 |
+| collections | `/collections` | 컬렉션 CRUD |
+| stars | `/stars` | 즐겨찾기 관리 |
+
+**기능**:
+- CORS 지원
+- Swagger 문서 자동 생성 (`/swagger`)
+- 요청 유효성 검증
+
+### 5. 클라이언트 UI (Client)
+
+React + Vite 기반 프론트엔드입니다.
+
+| 페이지/컴포넌트 | 설명 |
+|-----------------|------|
+| `MapComponent` | OpenLayers 기반 지도 시각화 |
+| `Sidebar` | 이미지 라이브러리, 시각화 설정 |
+| `Login` | 로그인/회원가입 페이지 |
+| `Collections` | 컬렉션 관리 |
+| `SearchFilters` | 검색 필터 |
+| `DrawControl` | AOI 드로잉 |
+
+**기능**:
+- COG(Cloud Optimized GeoTIFF) 스트리밍 시각화
+- 이미지 footprint 클러스터링
+- 좌표계 자동 변환 (UTM → Web Mercator)
+- 다국어 지원 (한국어/영어)
+- 반응형 UI
+
+---
+
+## API 엔드포인트 상세
+
+### 인증 API (`/auth`)
+
+```typescript
+// 회원가입
+POST /auth/register
+Body: { email, password, name, country, language }
+Response: { token, user }
+
+// 로그인
+POST /auth/login
+Body: { email, password }
+Response: { token, user }
+
+// 현재 사용자
+GET /auth/me
+Headers: { Authorization: "Bearer <token>" }
+Response: { user }
+```
+
+### 이미지 API (`/images`)
+
+```typescript
+// 목록 조회
+GET /images?limit=50&start_date=&end_date=&max_cloud_cover=
+Response: [{ id, url, type, title, metadata, created_at }]
+
+// 이미지 추가
+POST /images
+Body: { url, type, title, metadata }
+Response: { id, url, ... }
+```
+
+### 컬렉션 API (`/collections`)
+
+```typescript
+// 목록 조회
+GET /collections
+Headers: { Authorization: "Bearer <token>" }
+
+// 컬렉션 생성
+POST /collections
+Body: { name, is_public }
+
+// 컬렉션에 이미지 추가
+POST /collections/:id/items
+Body: { image_id }
+```
+
+---
+
+## 기술 문서
+
+| 문서 | 설명 |
+|------|------|
+| [`docs/technical/authentication.md`](./docs/technical/authentication.md) | 인증 시스템 아키텍처 |
+| [`docs/technical/database.md`](./docs/technical/database.md) | 데이터베이스 스키마 |
+| [`docs/technical/crawler.md`](./docs/technical/crawler.md) | 크롤러 다중 소스 아키텍처 |
+| [`docs/technical/map-visualization.md`](./docs/technical/map-visualization.md) | 지도 시각화 및 좌표계 변환 |
+
+---
+
+## 환경 변수
+
+| 변수명 | 패키지 | 기본값 | 설명 |
+|--------|--------|--------|------|
+| `JWT_SECRET` | server | `dev_secret...` | JWT 서명 시크릿 (프로덕션 필수) |
+| `DB_PATH` | server | `osati.db` | SQLite 파일 경로 |
+| `API_URL` | crawler | `http://localhost:3000` | 서버 API URL |
+| `VITE_API_URL` | client | `http://localhost:3000` | 클라이언트 API URL |
+
+---
+
+## 향후 개선 사항 (Roadmap)
+
+### 단기 (v0.4.0)
+
+- [ ] **검색 필터 강화**: 날짜, 구름량, 데이터 소스별 필터링
+- [ ] **이미지 상세 페이지**: 메타데이터 상세 보기
+- [ ] **컬렉션 공유**: 공개 컬렉션 URL 공유
+- [ ] **썸네일 생성**: 이미지 미리보기
+
+### 중기 (v0.5.0)
+
+- [ ] **OAuth 통합**: Google/GitHub 소셜 로그인
+- [ ] **알림 시스템**: 새 이미지 수집 알림
+- [ ] **다운로드 기능**: 원본 이미지 다운로드
+- [ ] **AOI 기반 구독**: 관심 영역 이미지 알림
+
+### 장기 (v1.0.0)
+
+- [ ] **분석 도구**: NDVI, 밴드 조합 등
+- [ ] **시계열 분석**: 동일 지역 시간 변화
+- [ ] **API 공개**: 외부 서비스 연동
+- [ ] **모바일 앱**: React Native 앱
+
+---
+
+## 버전 이력
+
+| 버전 | 날짜 | 주요 변경 |
+|------|------|-----------|
+| 0.3.0 | 2025-02-07 | 다중 위성 데이터 소스, 지도 버그 수정 |
+| 0.2.0 | 2025-02-07 | 인증 시스템, DB 스키마, 기술 문서 |
+| 0.1.0 | 2025-02-06 | 초기 구조, 기본 기능 |
+
+자세한 변경 이력은 [CHANGELOG.md](./CHANGELOG.md)를 참조하세요.
