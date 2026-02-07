@@ -509,6 +509,11 @@ MAJOR.MINOR.PATCH
     - 누락된 기능 (Missing Features) 식별
     - 성능 이슈 (Performance Bottlenecks) 기록
 
+[ ] 테스트 시나리오 보완
+    - 실제 사용 중 발견된 새로운 시나리오 추가
+    - 불명확하거나 모호한 테스트 케이스 수정
+    - docs/tests/USER_PERSONA_SCENARIOS.md 업데이트
+
 [ ] 다음 버전 계획 반영
     - 도출된 보완 사항을 백로그 또는 ROADMAP.md에 추가
     - 우선순위(P0, P1, P2) 할당
@@ -1177,4 +1182,4 @@ echo "=== All checks passed! ==="
 
 ---
 
-*마지막 업데이트: 2025-02-07 (테스트 시나리오 문서 분리)*
+*마지막 업데이트: 2025-02-07 (테스트 시나리오 보완 절차 추가)*
