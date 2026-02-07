@@ -116,7 +116,7 @@ MAJOR.MINOR.PATCH
 
 각 사용자 역할의 관점에서 시스템을 실제로 사용해보며 테스트합니다.
 
-> **상세 시나리오 및 체크리스트**: [`docs/tests/USER_PERSONA_SCENARIOS.md`](../tests/USER_PERSONA_SCENARIOS.md)
+> **상세 시나리오 및 체크리스트**: [`docs/specs/tests/USER_PERSONA_SCENARIOS.md`](../specs/tests/USER_PERSONA_SCENARIOS.md)
 
 ```
 [ ] 테스트 시나리오 문서 최신화 확인
@@ -807,9 +807,9 @@ echo "=== All checks passed! ==="
 
 | 문서 | 설명 |
 |------|------|
-| [ROADMAP.md](../ROADMAP.md) | 버전별 기능 계획 |
-| [CHANGELOG.md](../CHANGELOG.md) | 버전별 변경 이력 |
-| [REQUIREMENTS.md](../REQUIREMENTS.md) | 시스템 현황 및 명세 |
+| [ROADMAP.md](../../ROADMAP.md) | 버전별 기능 계획 |
+| [CHANGELOG.md](../../CHANGELOG.md) | 버전별 변경 이력 |
+| [System Requirements](../specs/system_requirements.md) | 시스템 현황 및 명세 |
 
 ---
 

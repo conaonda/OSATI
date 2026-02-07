@@ -99,7 +99,7 @@ export const images = new Elysia({ prefix: '/images' })
   
   // POST /images - 이미지 추가
   .post('/', async ({ body, set }) => {
-    const { url, type, title, metadata } = body;
+    const { url, type, title, metadata, thumbnail_url } = body;
     
     // Validation
     try {
@@ -121,13 +121,14 @@ export const images = new Elysia({ prefix: '/images' })
 
     try {
       DB.query(`
-        INSERT INTO images (url, type, title, metadata) 
-        VALUES ($url, $type, $title, $metadata)
+        INSERT INTO images (url, type, title, metadata, thumbnail_url) 
+        VALUES ($url, $type, $title, $metadata, $thumbnail_url)
       `).run({ 
         $url: url, 
         $type: type, 
         $title: title || 'Untitled',
-        $metadata: metadata ? JSON.stringify(metadata) : null
+        $metadata: metadata ? JSON.stringify(metadata) : null,
+        $thumbnail_url: thumbnail_url || null
       });
       
       return { success: true };
@@ -143,6 +144,7 @@ export const images = new Elysia({ prefix: '/images' })
       url: t.String(),
       type: t.Union([t.Literal('cog'), t.Literal('stac')]),
       title: t.Optional(t.String()),
-      metadata: t.Optional(t.Any())
+      metadata: t.Optional(t.Any()),
+      thumbnail_url: t.Optional(t.String())
     })
   });

@@ -64,6 +64,77 @@ export const collections = new Elysia({ prefix: '/collections' })
     
     return { success: true };
   })
+  .patch('/:id', async ({ params, body, jwt, headers, set }) => {
+    const user = await checkAuth(jwt, headers, set);
+    if (!user) return { error: 'Unauthorized' };
+    const { id } = params;
+    const { is_public, name } = body;
+
+    // Verify ownership and Update
+    try {
+      // Check if exists and owned
+      const existing = DB.query('SELECT * FROM collections WHERE id = $id AND user_id = $userId').get({ $id: id, $userId: user.id });
+      if (!existing) {
+        set.status = 404;
+        return { error: 'Collection not found' };
+      }
+
+      // Dynamic update query
+      const updates = [];
+      const paramsObj: any = { $id: id, $userId: user.id };
+
+      if (is_public !== undefined) {
+        updates.push(`is_public = $isPublic`);
+        paramsObj.$isPublic = is_public ? 1 : 0;
+      }
+      if (name !== undefined) {
+        updates.push(`name = $name`);
+        paramsObj.$name = name;
+      }
+
+      if (updates.length > 0) {
+        DB.query(`UPDATE collections SET ${updates.join(', ')} WHERE id = $id AND user_id = $userId`)
+          .run(paramsObj);
+      }
+      
+      return { success: true };
+    } catch (e) {
+      set.status = 500;
+      return { error: 'Failed to update collection' };
+    }
+  }, {
+    body: t.Object({
+      is_public: t.Optional(t.Boolean()),
+      name: t.Optional(t.String())
+    })
+  })
+  .get('/:id', async ({ params, jwt, headers, set }) => {
+    const { id } = params;
+    const collection = DB.query('SELECT * FROM collections WHERE id = $id').get({ $id: id }) as any;
+
+    if (!collection) {
+      set.status = 404;
+      return { error: 'Collection not found' };
+    }
+
+    // Check visibility
+    let isAuthorized = false;
+    if (collection.is_public) {
+      isAuthorized = true;
+    } else {
+      const user = await checkAuth(jwt, headers, set);
+      if (user && user.id === collection.user_id) {
+        isAuthorized = true;
+      }
+    }
+
+    if (!isAuthorized) {
+      set.status = 403;
+      return { error: 'Forbidden' };
+    }
+
+    return collection;
+  })
   .post('/:id/items', async ({ params, body, jwt, headers, set }) => {
     const user = await checkAuth(jwt, headers, set);
     if (!user) return { error: 'Unauthorized' };
@@ -92,14 +163,44 @@ export const collections = new Elysia({ prefix: '/collections' })
       image_id: t.Numeric()
     })
   })
-  .get('/:id/items', async ({ params, jwt, headers, set }) => {
-    const user = await checkAuth(jwt, headers, set);
-    if (!user) return { error: 'Unauthorized' };
+  .get('/:id/items', async ({ params, jwt, headers, set, query }) => {
     const { id } = params;
+    const { q } = query as any;
 
-    return DB.query(`
+    const collection = DB.query('SELECT * FROM collections WHERE id = $id').get({ $id: id }) as any;
+
+    if (!collection) {
+      set.status = 404;
+      return { error: 'Collection not found' };
+    }
+
+    // Check visibility
+    let isAuthorized = false;
+    if (collection.is_public) {
+      isAuthorized = true;
+    } else {
+      const user = await checkAuth(jwt, headers, set);
+      if (user && user.id === collection.user_id) {
+        isAuthorized = true;
+      }
+    }
+
+    if (!isAuthorized) {
+      set.status = 403;
+      return { error: 'Forbidden' };
+    }
+
+    let sql = `
       SELECT i.* FROM images i
       JOIN collection_items ci ON i.id = ci.image_id
       WHERE ci.collection_id = $colId
-    `).all({ $colId: id });
+    `;
+    const paramsObj: any = { $colId: id };
+
+    if (q) {
+      sql += ` AND i.title LIKE $q`;
+      paramsObj.$q = `%${q}%`;
+    }
+
+    return DB.query(sql).all(paramsObj);
   });

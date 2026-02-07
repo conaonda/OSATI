@@ -4,13 +4,15 @@ import { Sidebar } from './components/Sidebar';
 import { MapComponent } from './components/MapComponent';
 import { AuthProvider } from './context/AuthContext';
 import { Login } from './pages/Login';
+import { Dashboard } from './pages/Dashboard';
+import { PublicCollection } from './pages/PublicCollection';
 
 function Home() {
   const [cogUrl, setCogUrl] = useState<string | null>(null);
   const [vizParams, setVizParams] = useState({
     min: 0,
-    max: 255, // Changed from 3000 to 255 for 8-bit visual assets
-    bands: [1, 2, 3] // Changed from [4, 3, 2] to [1, 2, 3] for visual asset (RGB)
+    max: 255, 
+    bands: [1, 2, 3] 
   });
 
   return (
@@ -44,6 +46,8 @@ function App() {
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/login" element={<Login />} />
+          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/collections/:id" element={<PublicCollection />} />
         </Routes>
       </Router>
     </AuthProvider>

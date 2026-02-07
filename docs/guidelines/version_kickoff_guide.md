@@ -382,7 +382,7 @@ OSATI(Open Satellite Images)의 정체성과 가치를 강화하기 위해 매 �
 
 ## 범위 확인
 
-- **ROADMAP 참조**: [v{X.Y} 섹션](../ROADMAP.md#v{XY})
+- **ROADMAP 참조**: [v{X.Y} 섹션](../../ROADMAP.md#v{XY})
 - **구현 계획서**: [v{X.Y}-implementation-plan.md](../specs/plans/v{X.Y}-implementation-plan.md)
 
 ## 사전 조건 체크

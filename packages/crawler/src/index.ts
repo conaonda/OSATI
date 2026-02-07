@@ -67,6 +67,7 @@ async function harvestSource(source: DataSource): Promise<HarvestStats> {
       try {
         // 에셋 URL 추출 (우선순위대로 시도)
         const assetUrl = extractAssetUrl(item, source);
+        const thumbnailUrl = extractThumbnailUrl(item);
         
         if (!assetUrl) {
           console.log(`[${source.id}] No asset found for ${item.id}`);
@@ -78,6 +79,7 @@ async function harvestSource(source: DataSource): Promise<HarvestStats> {
           url: assetUrl,
           type: 'cog',
           title: `${source.platform}: ${item.id}`,
+          thumbnail_url: thumbnailUrl,
           metadata: {
             // 기본 공간 정보
             geometry: item.geometry,
@@ -172,6 +174,22 @@ function extractAssetUrl(item: any, source: DataSource): string | null {
   }
 
   return null;
+}
+
+/**
+ * STAC 아이템에서 썸네일 URL 추출
+ */
+function extractThumbnailUrl(item: any): string | undefined {
+  const assets = item.assets || {};
+  // Common keys for thumbnails
+  const keys = ['thumbnail', 'overview', 'preview', 'visual'];
+  
+  for (const key of keys) {
+    if (assets[key]?.href) {
+      return assets[key].href;
+    }
+  }
+  return undefined;
 }
 
 /**

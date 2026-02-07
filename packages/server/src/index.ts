@@ -6,6 +6,7 @@ import { images } from './images';
 import { auth } from './auth';
 import { collections } from './collections';
 import { stars } from './stars';
+import { stats } from './stats';
 
 initDB();
 
@@ -16,6 +17,7 @@ export const app = new Elysia()
   .use(collections)
   .use(stars)
   .use(images)
+  .use(stats)
   .get('/', () => 'Hello from OSATI Server');
 
 if (import.meta.main) {
