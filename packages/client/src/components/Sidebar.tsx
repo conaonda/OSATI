@@ -338,7 +338,7 @@ export function Sidebar({
           <div className="text-[10px] text-gray-500 dark:text-gray-400 uppercase font-bold tracking-tight">{t('theme')}</div>
           <button 
             onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-            className="p-2 rounded-md hover:bg-gray-200 dark:hover:bg-[#222] transition-all text-gray-600 dark:text-gray-500 dark:text-gray-400"
+            className="p-2 rounded-md hover:bg-gray-200 dark:hover:bg-[#222] transition-all text-gray-600 dark:text-gray-400"
             title={theme === 'dark' ? t('light_mode') : t('dark_mode')}
           >
             {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}

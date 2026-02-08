@@ -3,12 +3,20 @@ import { jwt } from '@elysiajs/jwt';
 import { DB } from './db';
 
 // Helper to check auth (similar to collections.ts)
-const checkAuth = async (jwt: any, headers: any) => {
+const checkAuth = async (jwt: any, headers: any, query?: any) => {
+  let token = '';
   const authHeader = headers['authorization'];
-  if (!authHeader?.startsWith('Bearer ')) {
+  
+  if (authHeader?.startsWith('Bearer ')) {
+    token = authHeader.slice(7);
+  } else if (query?.token) {
+    token = query.token;
+  }
+
+  if (!token) {
     return null;
   }
-  const token = authHeader.slice(7);
+  
   const payload = await jwt.verify(token);
   return payload;
 };
@@ -36,8 +44,8 @@ export const images = new Elysia({ prefix: '/images' })
   })
 
   // GET /images/downloads - 로그인한 사용자의 다운로드 이력 조회
-  .get('/downloads', async ({ jwt, headers, set }) => {
-    const user = await checkAuth(jwt, headers);
+  .get('/downloads', async ({ jwt, headers, set, query }) => {
+    const user = await checkAuth(jwt, headers, query);
     if (!user) {
       set.status = 401;
       return { error: 'Unauthorized' };
@@ -52,6 +60,10 @@ export const images = new Elysia({ prefix: '/images' })
     `).all({ $userId: user.id });
 
     return history;
+  }, {
+    query: t.Object({
+      token: t.Optional(t.String())
+    })
   })
   
   // GET /images - 이미지 목록 조회 (필터링, 정렬 지원)
@@ -155,21 +167,30 @@ export const images = new Elysia({ prefix: '/images' })
   })
 
   // GET /images/:id/download - GeoTIFF 다운로드 (리다이렉트)
-  .get('/:id/download', async ({ params, set, redirect, jwt, headers }) => {
+  .get('/:id/download', async ({ params, set, redirect, jwt, headers, query }) => {
     const image = DB.query('SELECT * FROM images WHERE id = $id').get({ $id: params.id }) as any;
     if (!image) {
       set.status = 404;
       return { error: 'Image not found' };
     }
 
-    // 기록 다운로드 이력
-    const user = await checkAuth(jwt, headers);
+    // 기록 다운로드 이력 (최근 10초 내 중복 기록 방지)
+    const user = await checkAuth(jwt, headers, query);
     if (user) {
       try {
-        DB.query(`
-          INSERT INTO download_history (user_id, image_id) 
-          VALUES ($userId, $imageId)
-        `).run({ $userId: user.id, $imageId: params.id });
+
+        const recent = DB.query(`
+          SELECT id FROM download_history 
+          WHERE user_id = $userId AND image_id = $imageId 
+          AND downloaded_at > datetime('now', '-10 seconds')
+        `).get({ $userId: user.id, $imageId: params.id });
+
+        if (!recent) {
+          DB.query(`
+            INSERT INTO download_history (user_id, image_id) 
+            VALUES ($userId, $imageId)
+          `).run({ $userId: user.id, $imageId: params.id });
+        }
       } catch (error) {
         console.error('Failed to record download history:', error);
       }
@@ -178,18 +199,43 @@ export const images = new Elysia({ prefix: '/images' })
     // 원본 COG URL로 리다이렉트
     return redirect(image.url);
   }, {
-    params: t.Object({ id: t.Numeric() })
+    params: t.Object({ id: t.Numeric() }),
+    query: t.Object({
+      token: t.Optional(t.String())
+    })
   })
 
 
   // GET /images/:id/export - 메타데이터 내보내기 (GeoJSON/CSV)
-  .get('/:id/export', ({ params, query, set }) => {
+  .get('/:id/export', async ({ params, query, set, jwt, headers }) => {
     const format = query.format || 'geojson';
     const image = DB.query('SELECT * FROM images WHERE id = $id').get({ $id: params.id }) as any;
     
     if (!image) {
       set.status = 404;
       return { error: 'Image not found' };
+    }
+
+    // 기록 다운로드 이력 (최근 10초 내 중복 기록 방지)
+    const user = await checkAuth(jwt, headers, query);
+    if (user) {
+      try {
+
+        const recent = DB.query(`
+          SELECT id FROM download_history 
+          WHERE user_id = $userId AND image_id = $imageId 
+          AND downloaded_at > datetime('now', '-10 seconds')
+        `).get({ $userId: user.id, $imageId: params.id });
+
+        if (!recent) {
+          DB.query(`
+            INSERT INTO download_history (user_id, image_id) 
+            VALUES ($userId, $imageId)
+          `).run({ $userId: user.id, $imageId: params.id });
+        }
+      } catch (error) {
+        console.error('Failed to record export history:', error);
+      }
     }
 
     // Parse metadata if string
@@ -250,7 +296,10 @@ export const images = new Elysia({ prefix: '/images' })
     }
   }, {
     params: t.Object({ id: t.Numeric() }),
-    query: t.Object({ format: t.Optional(t.String()) })
+    query: t.Object({ 
+      format: t.Optional(t.String()),
+      token: t.Optional(t.String())
+    })
   })
 
   // POST /images - 이미지 추가

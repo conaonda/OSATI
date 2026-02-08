@@ -6,7 +6,9 @@ const resources = {
   en: {
     translation: {
       "login": "Login",
+      "sign_in": "Sign In",
       "register": "Register",
+
       "email": "Email",
       "password": "Password",
       "name": "Name",

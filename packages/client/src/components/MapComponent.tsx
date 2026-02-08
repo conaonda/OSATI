@@ -3,11 +3,13 @@ import CogDecoderWorker from '../workers/cog-decoder.worker?worker';
 import Map from 'ol/Map';
 import View from 'ol/View';
 import TileLayer from 'ol/layer/WebGLTile';
+import OLTileLayer from 'ol/layer/Tile';
 import VectorLayer from 'ol/layer/Vector';
 import VectorSource from 'ol/source/Vector';
 import Cluster from 'ol/source/Cluster';
 import GeoTIFF from 'ol/source/GeoTIFF';
 import OSM from 'ol/source/OSM';
+import XYZ from 'ol/source/XYZ';
 import Point from 'ol/geom/Point';
 import GeoJSON from 'ol/format/GeoJSON';
 import { Circle as CircleStyle, Fill, Stroke, Style, Text } from 'ol/style';
@@ -73,7 +75,7 @@ export function MapComponent({
   const mapInstance = useRef<Map | null>(null);
   const layerRef = useRef<TileLayer | null>(null);
   const compareLayerRef = useRef<TileLayer | null>(null);
-  const baseLayerRef = useRef<TileLayer | null>(null);
+  const baseLayerRef = useRef<OLTileLayer<OSM | XYZ> | null>(null);
   const vectorSourceRef = useRef<VectorSource | null>(null);
   const annotationsSourceRef = useRef<VectorSource | null>(null);
 
@@ -194,8 +196,32 @@ export function MapComponent({
       zIndex: 200,
     });
 
-    // Base Layer
-    const baseLayer = new TileLayer({ source: new OSM() });
+    // Helper to get initial source
+    const getInitialSource = () => {
+      const saved = localStorage.getItem('osati_basemap');
+      switch (saved) {
+        case 'carto-dark':
+          return new XYZ({
+            url: 'https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png',
+            attributions: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
+          });
+        case 'carto-light':
+          return new XYZ({
+            url: 'https://a.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png',
+            attributions: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
+          });
+        case 'terrain':
+          return new XYZ({
+            url: 'https://a.tile.opentopomap.org/{z}/{x}/{y}.png',
+            attributions: 'Map data: &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, <a href="http://viewfinderpanoramas.org">SRTM</a> | Map style: &copy; <a href="https://opentopomap.org">OpenTopoMap</a> (<a href="https://creativecommons.org/licenses/by-sa/3.0/">CC-BY-SA</a>)'
+          });
+        default:
+          return new OSM();
+      }
+    };
+
+    // Base Layer - use standard TileLayer for stability with OSM/XYZ
+    const baseLayer = new OLTileLayer({ source: getInitialSource() });
     baseLayerRef.current = baseLayer;
 
     const map = new Map({
@@ -322,6 +348,44 @@ export function MapComponent({
 
     fetchAnnotations();
   }, [token, annotationRefreshKey]);
+
+  // Handle Basemap Changes
+  useEffect(() => {
+    if (!mapInstance.current || !baseLayerRef.current) return;
+    
+    localStorage.setItem('osati_basemap', basemap);
+    
+    let source;
+    switch (basemap) {
+      case 'osm':
+        source = new OSM();
+        break;
+      case 'carto-dark':
+        source = new XYZ({
+          url: 'https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png',
+          attributions: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
+        });
+        break;
+      case 'carto-light':
+        source = new XYZ({
+          url: 'https://a.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png',
+          attributions: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
+        });
+        break;
+      case 'terrain':
+        source = new XYZ({
+          url: 'https://a.tile.opentopomap.org/{z}/{x}/{y}.png',
+          attributions: 'Map data: &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, <a href="http://viewfinderpanoramas.org">SRTM</a> | Map style: &copy; <a href="https://opentopomap.org">OpenTopoMap</a> (<a href="https://creativecommons.org/licenses/by-sa/3.0/">CC-BY-SA</a>)'
+        });
+        break;
+      default:
+        source = new OSM();
+    }
+    
+    baseLayerRef.current.setSource(source);
+    mapInstance.current?.render(); // Ensure the map redraws with the new source
+  }, [basemap]);
+
 
   // Handle COG Layer updates (Overlay)
 

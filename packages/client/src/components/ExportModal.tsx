@@ -1,6 +1,8 @@
 import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { X, Download, FileJson, FileSpreadsheet, Image as ImageIcon, Loader2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useAuth } from '../context/AuthContext';
 
 interface ExportModalProps {
   isOpen: boolean;
@@ -16,6 +18,8 @@ const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
 export function ExportModal({ isOpen, onClose, type = 'image', id, name }: ExportModalProps) {
   const { t } = useTranslation();
+  const { token } = useAuth();
+  const queryClient = useQueryClient();
   const [loading, setLoading] = useState<ExportFormat | null>(null);
 
   const handleExport = async (format: ExportFormat) => {
@@ -37,9 +41,14 @@ export function ExportModal({ isOpen, onClose, type = 'image', id, name }: Expor
         filename = `${name || `${type}_${id}`}.${format === 'geojson' ? 'geojson' : 'csv'}`;
       }
 
+      if (token) {
+        url += `${url.includes('?') ? '&' : '?'}token=${token}`;
+      }
+
       // For GeoTIFF, just open the URL (redirects to COG)
       if (format === 'geotiff') {
         window.open(url, '_blank');
+        queryClient.invalidateQueries({ queryKey: ['download-history'] });
       } else {
         // For metadata, fetch and download
         const response = await fetch(url);
@@ -54,6 +63,7 @@ export function ExportModal({ isOpen, onClose, type = 'image', id, name }: Expor
         a.click();
         document.body.removeChild(a);
         window.URL.revokeObjectURL(downloadUrl);
+        queryClient.invalidateQueries({ queryKey: ['download-history'] });
       }
 
       onClose();
