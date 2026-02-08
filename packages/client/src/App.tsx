@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Sidebar } from './components/Sidebar';
 import { MapComponent } from './components/MapComponent';
 import { AuthProvider } from './context/AuthContext';
+import { ShortcutProvider, useShortcuts } from './context/ShortcutContext';
+import { KeyboardShortcutsHelp } from './components/KeyboardShortcutsHelp';
 import { Login } from './pages/Login';
 import { Dashboard } from './pages/Dashboard';
 import { PublicCollection } from './pages/PublicCollection';
@@ -41,9 +43,29 @@ function Home() {
   );
 }
 
-function App() {
+function AppContent() {
+  const { t } = useTranslation();
+  const [isHelpOpen, setIsHelpOpen] = useState(false);
+
+  const shortcuts = useMemo(() => [
+    {
+      id: 'global-help',
+      keys: ['?'],
+      action: () => setIsHelpOpen(true),
+      description: 'open_help'
+    },
+    {
+      id: 'global-close',
+      keys: ['Escape'],
+      action: () => setIsHelpOpen(false),
+      description: 'close_modal'
+    }
+  ], []);
+
+  useShortcuts(shortcuts);
+
   return (
-    <AuthProvider>
+    <>
       <Router>
         <Routes>
           <Route path="/" element={<Home />} />
@@ -52,6 +74,17 @@ function App() {
           <Route path="/collections/:id" element={<PublicCollection />} />
         </Routes>
       </Router>
+      <KeyboardShortcutsHelp isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} />
+    </>
+  );
+}
+
+function App() {
+  return (
+    <AuthProvider>
+      <ShortcutProvider>
+        <AppContent />
+      </ShortcutProvider>
     </AuthProvider>
   );
 }

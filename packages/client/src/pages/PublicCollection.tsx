@@ -1,5 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
+import { useVirtualizer } from '@tanstack/react-virtual';
 import { ArrowLeft, Globe, Download } from 'lucide-react';
 
 import { useTranslation } from 'react-i18next';
@@ -22,7 +23,8 @@ export function PublicCollection() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   
-  const [filters, setFilters] = useState<FilterState>({});
+  // const [filters, setFilters] = useState<FilterState>({});
+
   
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   
@@ -34,6 +36,16 @@ export function PublicCollection() {
 
   const vizParams = { min: 0, max: 255, bands: [1, 2, 3] };
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
+
+  const parentRef = useRef<HTMLDivElement>(null);
+
+  const rowVirtualizer = useVirtualizer({
+    count: items.length,
+    getScrollElement: () => parentRef.current,
+    estimateSize: () => 142, // 128px height + 2px border + 12px gap
+    overscan: 5,
+    getItemKey: (index) => items[index]?.id,
+  });
 
   const getQueryParams = (filterParams: FilterState) => {
     const params = new URLSearchParams();
@@ -125,37 +137,58 @@ export function PublicCollection() {
           <SearchFilters key={id} onSearch={handleFilterSearch} />
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4 space-y-3">
-          {items.map(img => (
-            <div 
-              key={img.id}
-              onClick={() => setSelectedImage(img.url)}
-              className={`
-                group relative flex flex-col bg-[#2a2a2a] rounded-md border overflow-hidden cursor-pointer transition-all
-                ${selectedImage === img.url ? 'border-blue-500 ring-1 ring-blue-500' : 'border-[#333] hover:border-[#555]'}
-              `}
-            >
-              <div className="h-32 w-full bg-black relative">
-                 <ImageThumbnail 
-                    src={img.thumbnail_url} 
-                    alt={img.title || t('image')} 
-                    className="w-full h-full object-cover"
-                    onViewDetail={() => {
-                      setDetailImage(img);
-                      setIsModalOpen(true);
-                    }}
-                  />
-                  
-                  <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 to-transparent p-2 pointer-events-none">
-                    <div className="text-xs font-bold truncate">{img.title || t('untitled')}</div>
-                    <div className="text-[10px] text-gray-300">
-                      {new Date(img.created_at).toLocaleDateString()}
+        <div ref={parentRef} className="flex-1 overflow-y-auto p-4 custom-scrollbar">
+          <div
+            style={{
+              height: `${rowVirtualizer.getTotalSize()}px`,
+              width: '100%',
+              position: 'relative',
+            }}
+          >
+            {rowVirtualizer.getVirtualItems().map((virtualItem) => {
+              const img = items[virtualItem.index];
+              return (
+                <div
+                  key={virtualItem.key}
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    width: '100%',
+                    height: '130px',
+                    transform: `translateY(${virtualItem.start}px)`,
+                  }}
+                >
+                  <div 
+                    onClick={() => setSelectedImage(img.url)}
+                    className={`
+                      group relative flex flex-col bg-[#2a2a2a] rounded-md border overflow-hidden cursor-pointer transition-all h-full
+                      ${selectedImage === img.url ? 'border-blue-500 ring-1 ring-blue-500' : 'border-[#333] hover:border-[#555]'}
+                    `}
+                  >
+                    <div className="h-32 w-full bg-black relative">
+                      <ImageThumbnail 
+                          src={img.thumbnail_url} 
+                          alt={img.title || t('image')} 
+                          className="w-full h-full object-cover"
+                          onViewDetail={() => {
+                            setDetailImage(img);
+                            setIsModalOpen(true);
+                          }}
+                        />
+                        
+                        <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 to-transparent p-2 pointer-events-none">
+                          <div className="text-xs font-bold truncate">{img.title || t('untitled')}</div>
+                          <div className="text-[10px] text-gray-300">
+                            {new Date(img.created_at).toLocaleDateString()}
+                          </div>
+                        </div>
                     </div>
                   </div>
-              </div>
-
-            </div>
-          ))}
+                </div>
+              );
+            })}
+          </div>
         </div>
       </div>
 

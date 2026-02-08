@@ -1,8 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Layers, Image as ImageIcon, Plus, RefreshCw, LogIn, LogOut, FolderHeart, LayoutDashboard, Download } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { useVirtualizer } from '@tanstack/react-virtual';
+import Skeleton from 'react-loading-skeleton';
+import 'react-loading-skeleton/dist/skeleton.css';
 import { Collections } from './Collections';
 import { DownloadHistory } from './DownloadHistory';
 import { SearchFilters, FilterState } from './SearchFilters';
@@ -27,6 +30,15 @@ export function Sidebar({ vizParams, setVizParams, onSelectImage }: SidebarProps
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [filters, setFilters] = useState<FilterState>({});
+  
+  // Virtualization
+  const parentRef = useRef<HTMLDivElement>(null);
+  const rowVirtualizer = useVirtualizer({
+    count: images.length,
+    getScrollElement: () => parentRef.current,
+    estimateSize: () => 100,
+    overscan: 5,
+  });
   
   // Modal State
   const [detailImage, setDetailImage] = useState<Image | null>(null);
@@ -125,7 +137,10 @@ export function Sidebar({ vizParams, setVizParams, onSelectImage }: SidebarProps
       </div>
 
       {/* Main Content Area */}
-      <div className="flex-1 overflow-y-auto p-4 custom-scrollbar">
+      <div 
+        ref={parentRef} 
+        className="flex-1 overflow-y-auto p-4 custom-scrollbar"
+      >
         {activeTab === 'collections' ? (
           <Collections />
         ) : activeTab === 'downloads' ? (
@@ -159,35 +174,71 @@ export function Sidebar({ vizParams, setVizParams, onSelectImage }: SidebarProps
 
             <div className="space-y-2">
               {loading ? (
-                <div className="text-sm text-gray-500">{t('loading')}</div>
-              ) : images.length === 0 ? (
-                <div className="text-sm text-gray-500 italic">{t('no_results')}</div>
-              ) : (
-                images.map((img) => (
-                  <div key={img.id} 
-                    className="group relative flex bg-[#2a2a2a] rounded-md border border-[#333] overflow-hidden hover:border-[#444] transition-all cursor-pointer"
-                    onClick={() => onSelectImage(img.url)}
-                  >
-                    <div className="w-20 h-20 flex-shrink-0 relative">
-                      <ImageThumbnail 
-                        src={img.thumbnail_url} 
-                        alt={img.title || t('untitled')} 
-                        className="w-full h-full"
-                        onViewDetail={() => openDetail(img)}
-                      />
+                Array.from({ length: 8 }).map((_, i) => (
+                  <div key={i} className="flex bg-[#2a2a2a] rounded-md border border-[#333] overflow-hidden mb-2">
+                    <div className="w-20 h-20 flex-shrink-0">
+                      <Skeleton width="100%" height="100%" baseColor="#333" highlightColor="#444" borderRadius={0} />
                     </div>
-
-                    <div className="flex-1 p-2 min-w-0">
-                      <div className="text-xs font-bold truncate text-white mb-1">{img.title || t('untitled')}</div>
-                      <div className="text-[10px] text-gray-500 truncate mb-1">
-                        {typeof img.metadata === 'string' ? JSON.parse(img.metadata).sourceName || img.url : (img.metadata as any).sourceName || img.url}
-                      </div>
-                      <div className="text-[9px] text-gray-600 uppercase">
-                        {new Date(img.created_at).toLocaleDateString()}
-                      </div>
+                    <div className="flex-1 p-2 flex flex-col justify-center gap-1">
+                      <Skeleton width="80%" height={14} baseColor="#333" highlightColor="#444" />
+                      <Skeleton width="60%" height={10} baseColor="#333" highlightColor="#444" />
+                      <Skeleton width="40%" height={8} baseColor="#333" highlightColor="#444" />
                     </div>
                   </div>
                 ))
+              ) : images.length === 0 ? (
+                <div className="text-sm text-gray-500 italic">{t('no_results')}</div>
+              ) : (
+                <div
+                  style={{
+                    height: `${rowVirtualizer.getTotalSize()}px`,
+                    width: '100%',
+                    position: 'relative',
+                  }}
+                >
+                  {rowVirtualizer.getVirtualItems().map((virtualItem) => {
+                    const img = images[virtualItem.index];
+                    return (
+                      <div
+                        key={img.id}
+                        data-index={virtualItem.index}
+                        ref={rowVirtualizer.measureElement}
+                        style={{
+                          position: 'absolute',
+                          top: 0,
+                          left: 0,
+                          width: '100%',
+                          transform: `translateY(${virtualItem.start}px)`,
+                        }}
+                        className="pb-2"
+                      >
+                        <div 
+                          className="group relative flex bg-[#2a2a2a] rounded-md border border-[#333] overflow-hidden hover:border-[#444] transition-all cursor-pointer"
+                          onClick={() => onSelectImage(img.url)}
+                        >
+                          <div className="w-20 h-20 flex-shrink-0 relative">
+                            <ImageThumbnail 
+                              src={img.thumbnail_url} 
+                              alt={img.title || t('untitled')} 
+                              className="w-full h-full"
+                              onViewDetail={() => openDetail(img)}
+                            />
+                          </div>
+
+                          <div className="flex-1 p-2 min-w-0">
+                            <div className="text-xs font-bold truncate text-white mb-1">{img.title || t('untitled')}</div>
+                            <div className="text-[10px] text-gray-500 truncate mb-1">
+                              {typeof img.metadata === 'string' ? JSON.parse(img.metadata).sourceName || img.url : (img.metadata as any).sourceName || img.url}
+                            </div>
+                            <div className="text-[9px] text-gray-600 uppercase">
+                              {new Date(img.created_at).toLocaleDateString()}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               )}
             </div>
           </div>

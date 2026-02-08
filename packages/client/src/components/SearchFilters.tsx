@@ -1,7 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import { Search, Calendar, Cloud, Satellite, ArrowUpDown, ChevronDown, ChevronUp } from 'lucide-react';
+import { useShortcuts } from '../context/ShortcutContext';
+
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -28,8 +30,19 @@ export interface FilterState {
 export function SearchFilters({ onSearch }: SearchFiltersProps) {
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
-  
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  useShortcuts(useMemo(() => [
+    {
+      id: 'focus-search',
+      keys: ['/'],
+      action: () => searchInputRef.current?.focus(),
+      description: t('shortcut_focus_search') || 'Focus search input',
+    }
+  ], [t]));
+
   // Initialize state from URL params
+
   const [q, setQ] = useState(searchParams.get('q') || '');
   const [dateRange, setDateRange] = useState({ 
     start: searchParams.get('start_date') || '', 
@@ -162,12 +175,14 @@ export function SearchFilters({ onSearch }: SearchFiltersProps) {
       {/* Search Input Area */}
       <div className="flex gap-2 mb-3">
         <input 
+          ref={searchInputRef}
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
           placeholder={t('search_placeholder')}
           className="flex-1 bg-[#222] border border-[#444] rounded px-3 py-1.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 transition-colors"
         />
+
         <button 
           onClick={handleSearch}
           className="bg-blue-600 px-3 rounded text-white hover:bg-blue-500 transition-colors"

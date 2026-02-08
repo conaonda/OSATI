@@ -117,7 +117,13 @@ const resources = {
       "source_distribution": "Source Distribution",
       "recent_activity_30d": "Recent Activity (30 Days)",
       "global_coverage": "Global Coverage",
-      "heatmap_visualization": "Heatmap visualization"
+      "heatmap_visualization": "Heatmap visualization",
+      "shortcuts_help": "Keyboard Shortcuts",
+      "close_modal": "Close Modal",
+      "focus_search": "Focus Search",
+      "open_help": "Open Shortcuts Help",
+      "keyboard_shortcuts": "Keyboard Shortcuts",
+      "press_to_open": "Press to open help"
     }
   },
   ko: {
@@ -234,7 +240,13 @@ const resources = {
       "source_distribution": "소스 분포",
       "recent_activity_30d": "최근 활동 (30일)",
       "global_coverage": "전체 커버리지",
-      "heatmap_visualization": "히트맵 시각화"
+      "heatmap_visualization": "히트맵 시각화",
+      "shortcuts_help": "키보드 단축키",
+      "close_modal": "모달 닫기",
+      "focus_search": "검색창 포커스",
+      "open_help": "단축키 도움말 열기",
+      "keyboard_shortcuts": "키보드 단축키",
+      "press_to_open": "도움말을 보려면 누르세요"
     }
   }
 
