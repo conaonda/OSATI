@@ -70,7 +70,7 @@ export function initDB() {
     )
   `);
 
-  db.run(`
+    db.run(`
     CREATE TABLE IF NOT EXISTS download_history (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       user_id TEXT NOT NULL,
@@ -81,7 +81,20 @@ export function initDB() {
     )
   `);
 
+  db.run(`
+    CREATE TABLE IF NOT EXISTS annotations (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id TEXT NOT NULL,
+      geometry JSON NOT NULL,
+      properties JSON,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY(user_id) REFERENCES users(id)
+    )
+  `);
+
   // --- Migrations ---
+
 
 
   // v0.6.0: Ensure collections.is_public exists
@@ -134,6 +147,29 @@ export function initDB() {
     }
   } catch (error) {
     console.error('Migration [v0.7] Failed (is_valid):', error);
+  }
+
+  // v0.9.0: Ensure annotations table exists
+  try {
+    const tableExists = db.query("SELECT name FROM sqlite_master WHERE type='table' AND name='annotations'").get();
+    if (!tableExists) {
+      console.log('Migration [v0.9]: Creating annotations table...');
+      // It was already created by initDB above if not exists, but this block is for consistency and logging.
+      // If it somehow failed or we are adding it here specifically:
+      db.run(`
+        CREATE TABLE IF NOT EXISTS annotations (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          user_id TEXT NOT NULL,
+          geometry JSON NOT NULL,
+          properties JSON,
+          created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+          updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+          FOREIGN KEY(user_id) REFERENCES users(id)
+        )
+      `);
+    }
+  } catch (error) {
+    console.error('Migration [v0.9] Failed (annotations):', error);
   }
   
   console.log('Database Initialized.');

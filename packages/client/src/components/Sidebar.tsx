@@ -13,6 +13,7 @@ import { SearchFilters, FilterState } from './SearchFilters';
 import { ImageDetailModal } from './ImageDetailModal';
 import { ImageThumbnail } from './ImageThumbnail';
 import { AnalysisTools, AnalysisMode } from './AnalysisTools';
+import { AnnotationManager } from './AnnotationManager';
 import { Image } from '../types/image';
 
 interface SidebarProps {
@@ -23,6 +24,7 @@ interface SidebarProps {
   setAnalysisMode: (mode: AnalysisMode) => void;
   cogUrlCompare: string | null;
   setCogUrlCompare: (url: string | null) => void;
+  onRefreshAnnotations: () => void;
 }
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
@@ -34,8 +36,10 @@ export function Sidebar({
   analysisMode,
   setAnalysisMode,
   cogUrlCompare,
-  setCogUrlCompare
+  setCogUrlCompare,
+  onRefreshAnnotations
 }: SidebarProps) {
+
   const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<'layers' | 'library' | 'collections' | 'downloads' | 'analysis'>('library');
   const [images, setImages] = useState<Image[]>([]);
@@ -168,12 +172,20 @@ export function Sidebar({
         ) : activeTab === 'downloads' ? (
           <DownloadHistory onSelectImage={onSelectImage} />
         ) : activeTab === 'analysis' ? (
-          <AnalysisTools 
-            mode={analysisMode} 
-            setMode={setAnalysisMode} 
-            comparisonUrl={cogUrlCompare || ''} 
-            setComparisonUrl={setCogUrlCompare} 
-          />
+          <div className="flex flex-col gap-8">
+            <AnalysisTools 
+              mode={analysisMode} 
+              setMode={setAnalysisMode} 
+              comparisonUrl={cogUrlCompare || ''} 
+              setComparisonUrl={setCogUrlCompare} 
+            />
+            
+            <hr className="border-gray-200 dark:border-white/10" />
+            
+            <AnnotationManager 
+              onRefreshMap={onRefreshAnnotations} 
+            />
+          </div>
         ) : activeTab === 'library' ? (
           <div className="flex flex-col gap-4">
             <SearchFilters onSearch={setFilters} />

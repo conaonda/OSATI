@@ -15,6 +15,7 @@ import { DrawControl } from './DrawControl';
 import { BasemapSelector, BasemapType } from './BasemapSelector';
 import { Pencil, Eraser, Bug } from 'lucide-react'; // Added Bug icon
 import { useTranslation } from 'react-i18next';
+import { useAuth } from '../context/AuthContext';
 import proj4 from 'proj4';
 import { register } from 'ol/proj/proj4';
 import { transformExtent } from 'ol/proj';
@@ -50,20 +51,33 @@ interface MapProps {
   onSelectImage?: (url: string) => void;
   analysisMode?: 'none' | 'ndvi' | 'swipe';
   cogUrlCompare?: string | null;
+  onRefreshAnnotations?: () => void;
+  annotationRefreshKey?: number;
 }
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
-export function MapComponent({ cogUrl, vizParams, onSelectImage, analysisMode = 'none', cogUrlCompare }: MapProps) {
+export function MapComponent({ 
+  cogUrl, 
+  vizParams, 
+  onSelectImage, 
+  analysisMode = 'none', 
+  cogUrlCompare,
+  onRefreshAnnotations,
+  annotationRefreshKey = 0
+}: MapProps) {
   const { t } = useTranslation();
+  const { token } = useAuth();
   const mapRef = useRef<HTMLDivElement>(null);
   const mapInstance = useRef<Map | null>(null);
   const layerRef = useRef<TileLayer | null>(null);
   const compareLayerRef = useRef<TileLayer | null>(null);
   const baseLayerRef = useRef<TileLayer | null>(null);
   const vectorSourceRef = useRef<VectorSource | null>(null);
+  const annotationsSourceRef = useRef<VectorSource | null>(null);
 
   const [drawing, setDrawing] = useState(false);
+
   const [showDebug, setShowDebug] = useState(false);
   const [basemap, setBasemap] = useState<BasemapType>(() => {
     const saved = localStorage.getItem('osati_basemap');
@@ -134,6 +148,39 @@ export function MapComponent({ cogUrl, vizParams, onSelectImage, analysisMode = 
       minZoom: 10,
     });
 
+    // Annotations Layer
+    const annotationsSource = new VectorSource();
+    annotationsSourceRef.current = annotationsSource;
+    const annotationsLayer = new VectorLayer({
+      source: annotationsSource,
+      style: (feature) => {
+        const label = feature.get('label') || '';
+        return new Style({
+          stroke: new Stroke({
+            color: feature.get('color') || '#ffcc33',
+            width: 2,
+          }),
+          fill: new Fill({
+            color: 'rgba(255, 204, 51, 0.2)',
+          }),
+          text: new Text({
+            text: label,
+            font: 'bold 14px sans-serif',
+            fill: new Fill({ color: '#fff' }),
+            stroke: new Stroke({ color: '#000', width: 3 }),
+            overflow: true,
+            offsetY: -10,
+          }),
+          image: new CircleStyle({
+            radius: 5,
+            fill: new Fill({ color: feature.get('color') || '#ffcc33' }),
+            stroke: new Stroke({ color: '#fff', width: 1 }),
+          }),
+        });
+      },
+      zIndex: 200,
+    });
+
     // Base Layer
     const baseLayer = new TileLayer({ source: new OSM() });
     baseLayerRef.current = baseLayer;
@@ -143,9 +190,11 @@ export function MapComponent({ cogUrl, vizParams, onSelectImage, analysisMode = 
       layers: [
         baseLayer,
         clusterLayer,
-        footprintLayer
+        footprintLayer,
+        annotationsLayer
       ],
       view: new View({
+
         center: [0, 0],
         zoom: 2,
       }),
@@ -222,7 +271,47 @@ export function MapComponent({ cogUrl, vizParams, onSelectImage, analysisMode = 
     fetchFootprints();
   }, []);
 
+  // Fetch Annotations
+  useEffect(() => {
+    if (!token || !annotationsSourceRef.current) return;
+
+    const fetchAnnotations = async () => {
+      try {
+        const res = await fetch(`${API_URL}/annotations`, {
+          headers: {
+            'Authorization': `Bearer ${token}`
+          }
+        });
+        const data = await res.json();
+        
+        if (!annotationsSourceRef.current) return;
+        annotationsSourceRef.current.clear();
+
+        const features = data.map((ann: any) => {
+          const feature = new GeoJSON().readFeature(ann.geometry, {
+            featureProjection: 'EPSG:3857',
+            dataProjection: 'EPSG:4326'
+          });
+          feature.setProperties({
+            ...ann.properties,
+            id: ann.id
+          });
+          return feature;
+        });
+
+        if (features.length > 0) {
+          annotationsSourceRef.current.addFeatures(features);
+        }
+      } catch (e) {
+        console.error('Failed to load annotations', e);
+      }
+    };
+
+    fetchAnnotations();
+  }, [token, annotationRefreshKey]);
+
   // Handle COG Layer updates (Overlay)
+
   useEffect(() => {
     if (!mapInstance.current || !cogUrl) {
         if (layerRef.current && mapInstance.current) {
@@ -479,7 +568,9 @@ export function MapComponent({ cogUrl, vizParams, onSelectImage, analysisMode = 
           console.log('AOI Drawn:', geom);
           setDrawing(false);
         }} 
+        onSaveSuccess={onRefreshAnnotations}
       />
+
       {isLoading && (
         <div className="absolute inset-0 flex items-center justify-center bg-black/50 z-50 pointer-events-none">
           <div className="text-white bg-gray-900 px-4 py-2 rounded shadow-lg border border-gray-700">

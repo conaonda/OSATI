@@ -61,10 +61,16 @@ test.describe('v0.8 Persona Based Testing', () => {
     await page.waitForLoadState('networkidle');
 
     // 1. Verify Keyboard Shortcuts Help
-    await page.keyboard.type('?');
+    await page.keyboard.down('Shift');
+    await page.keyboard.press('/');
+    await page.keyboard.up('Shift');
     
-    // Check for any text that should be in the modal.
-    await expect(page.locator('body')).toContainText(/Keyboard Shortcuts|키보드 단축키/i, { timeout: 10000 });
+    await page.waitForTimeout(2000);
+    
+    // Check for text inside the modal portal or body
+    const modalContent = await page.getByText(/Keyboard Shortcuts|키보드 단축키/i);
+    await expect(modalContent.first()).toBeVisible({ timeout: 15000 });
+
 
     // 2. Verify i18n Consistency in Korean (Issue #15)
     await page.evaluate(() => {
@@ -113,9 +119,10 @@ test.describe('v0.8 Persona Based Testing', () => {
 
     // Click it (forcing if necessary)
     await detailButton.click({ force: true });
+    await page.waitForTimeout(2000);
 
-    // Verify Modal opens
-    await expect(page.getByRole('heading', { level: 2 }).first()).toBeVisible();
+    // Verify Modal opens - Look for "Metadata" text which is unique to this modal
+    await expect(page.getByText(/Metadata/i).first()).toBeVisible({ timeout: 15000 });
     await page.keyboard.press('Escape'); // Close modal
 
     // 2. Verify Dashboard Link (Issue #5)

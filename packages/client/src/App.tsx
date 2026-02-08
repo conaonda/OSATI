@@ -23,6 +23,10 @@ function Home() {
   // Analysis States
   const [analysisMode, setAnalysisMode] = useState<'none' | 'ndvi' | 'swipe'>('none');
   const [cogUrlCompare, setCogUrlCompare] = useState<string | null>(null);
+  
+  // Refresh trigger for annotations
+  const [annotationRefreshKey, setAnnotationRefreshKey] = useState(0);
+  const refreshAnnotations = () => setAnnotationRefreshKey(prev => prev + 1);
 
   return (
     <div className="flex w-screen h-screen bg-white dark:bg-black transition-colors duration-300">
@@ -34,6 +38,7 @@ function Home() {
         setAnalysisMode={setAnalysisMode}
         cogUrlCompare={cogUrlCompare}
         setCogUrlCompare={setCogUrlCompare}
+        onRefreshAnnotations={refreshAnnotations}
       />
       <div className="flex-1 relative">
         <MapComponent 
@@ -42,6 +47,8 @@ function Home() {
           onSelectImage={setCogUrl}
           analysisMode={analysisMode}
           cogUrlCompare={cogUrlCompare}
+          onRefreshAnnotations={refreshAnnotations}
+          annotationRefreshKey={annotationRefreshKey}
         />
         {!cogUrl && (
           <div className="absolute top-5 left-1/2 -translate-x-1/2 bg-black/70 px-4 py-2 rounded-full text-white pointer-events-none z-10">

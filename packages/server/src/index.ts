@@ -5,6 +5,7 @@ import { initDB } from './db';
 import { images } from './images';
 import { auth } from './auth';
 import { collections } from './collections';
+import { annotations } from './annotations';
 import { stars } from './stars';
 import { stats } from './stats';
 
@@ -15,8 +16,10 @@ export const app = new Elysia()
   .use(swagger())
   .use(auth)
   .use(collections)
+  .use(annotations)
   .use(stars)
   .use(images)
+
   .use(stats)
   .get('/', () => 'Hello from OSATI Server');
 
