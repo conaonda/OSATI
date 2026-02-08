@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, useCallback, ReactNode, useRef } from 'react';
+import { createContext, useContext, useEffect, useState, useCallback, ReactNode, useRef, useMemo } from 'react';
 
 export interface Shortcut {
   id: string;
@@ -22,11 +22,18 @@ export function ShortcutProvider({ children }: { children: ReactNode }) {
 
   const registerShortcut = useCallback((shortcut: Shortcut) => {
     setShortcuts(prev => {
-      // Prevent duplicate registrations by ID
-      if (prev.some(s => s.id === shortcut.id)) {
-        // Optional: Update existing shortcut? For now, ignore or overwrite. 
-        // Let's overwrite to allow updates.
-        return prev.map(s => s.id === shortcut.id ? shortcut : s);
+      const existingIndex = prev.findIndex(s => s.id === shortcut.id);
+      if (existingIndex !== -1) {
+        const existing = prev[existingIndex];
+        // Deep comparison of keys and description to avoid unnecessary updates
+        if (existing.keys.length === shortcut.keys.length &&
+            existing.keys.every((k, i) => k === shortcut.keys[i]) &&
+            existing.description === shortcut.description) {
+          return prev;
+        }
+        const next = [...prev];
+        next[existingIndex] = shortcut;
+        return next;
       }
       return [...prev, shortcut];
     });
@@ -108,8 +115,14 @@ export function ShortcutProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isInputActive]);
 
+  const value = useMemo(() => ({
+    registerShortcut,
+    unregisterShortcut,
+    shortcuts
+  }), [registerShortcut, unregisterShortcut, shortcuts]);
+
   return (
-    <ShortcutContext.Provider value={{ registerShortcut, unregisterShortcut, shortcuts }}>
+    <ShortcutContext.Provider value={value}>
       {children}
     </ShortcutContext.Provider>
   );
@@ -121,29 +134,23 @@ export function useShortcuts(localShortcuts: Shortcut[] = []) {
     throw new Error('useShortcuts must be used within a ShortcutProvider');
   }
 
-  // Use a ref to keep track of registered IDs to cleanup properly 
-  // even if the component unmounts or localShortcuts changes.
-  const registeredIds = useRef<string[]>([]);
+  const { registerShortcut, unregisterShortcut } = context;
 
   useEffect(() => {
     if (localShortcuts.length === 0) return;
 
     // Register all
     localShortcuts.forEach(shortcut => {
-      context.registerShortcut(shortcut);
-      if (!registeredIds.current.includes(shortcut.id)) {
-        registeredIds.current.push(shortcut.id);
-      }
+      registerShortcut(shortcut);
     });
 
     // Cleanup function
     return () => {
       localShortcuts.forEach(shortcut => {
-        context.unregisterShortcut(shortcut.id);
+        unregisterShortcut(shortcut.id);
       });
-      registeredIds.current = [];
     };
-  }, [localShortcuts, context]); // Warning: If localShortcuts is a new array every render, this will thrash.
+  }, [localShortcuts, registerShortcut, unregisterShortcut]);
 
   return context;
 }

@@ -32,14 +32,16 @@ export function SearchFilters({ onSearch }: SearchFiltersProps) {
   const [searchParams, setSearchParams] = useSearchParams();
   const searchInputRef = useRef<HTMLInputElement>(null);
 
-  useShortcuts(useMemo(() => [
+  const shortcuts = useMemo(() => [
     {
       id: 'focus-search',
       keys: ['/'],
       action: () => searchInputRef.current?.focus(),
-      description: t('shortcut_focus_search') || 'Focus search input',
+      description: 'focus_search', // Use i18n key directly
     }
-  ], [t]));
+  ], []);
+
+  useShortcuts(shortcuts);
 
   // Initialize state from URL params
 
@@ -171,7 +173,7 @@ export function SearchFilters({ onSearch }: SearchFiltersProps) {
   };
 
   return (
-    <div className="bg-[#1a1a1a] border-b border-[#333] p-4 text-white">
+    <div className="bg-white dark:bg-[#1a1a1a] border-b border-gray-200 dark:border-[#333] p-4 text-gray-900 dark:text-white transition-colors">
       {/* Search Input Area */}
       <div className="flex gap-2 mb-3">
         <input 
@@ -180,8 +182,9 @@ export function SearchFilters({ onSearch }: SearchFiltersProps) {
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
           placeholder={t('search_placeholder')}
-          className="flex-1 bg-[#222] border border-[#444] rounded px-3 py-1.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 transition-colors"
+          className="flex-1 bg-gray-100 dark:bg-[#222] border border-gray-200 dark:border-[#444] rounded px-3 py-1.5 text-sm text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 transition-colors"
         />
+
 
         <button 
           onClick={handleSearch}
@@ -195,7 +198,7 @@ export function SearchFilters({ onSearch }: SearchFiltersProps) {
       <div className="flex items-center gap-2 mb-2">
         <button 
           onClick={() => setIsExpanded(!isExpanded)}
-          className="flex items-center gap-2 text-xs font-medium text-gray-400 hover:text-white transition-colors uppercase tracking-wide"
+          className="flex items-center gap-2 text-xs font-medium text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors uppercase tracking-wide"
         >
           {t('filters')}
           {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
@@ -206,7 +209,7 @@ export function SearchFilters({ onSearch }: SearchFiltersProps) {
         <div className="space-y-4 mt-4 animate-in slide-in-from-top-2 duration-200">
           {/* Date Range */}
           <div>
-            <label className="flex items-center gap-2 text-xs font-bold text-gray-400 mb-2">
+            <label className="flex items-center gap-2 text-xs font-bold text-gray-500 dark:text-gray-400 mb-2">
               <Calendar size={14} /> {t('date_range')}
             </label>
             <div className="flex gap-2">
@@ -214,20 +217,21 @@ export function SearchFilters({ onSearch }: SearchFiltersProps) {
                 type="date" 
                 value={dateRange.start}
                 onChange={(e) => setDateRange(prev => ({ ...prev, start: e.target.value }))}
-                className="flex-1 bg-[#222] border border-[#444] rounded p-2 text-sm text-white"
+                className="flex-1 bg-gray-100 dark:bg-[#222] border border-gray-200 dark:border-[#444] rounded p-2 text-sm text-gray-900 dark:text-white"
               />
               <input 
                 type="date" 
                 value={dateRange.end}
                 onChange={(e) => setDateRange(prev => ({ ...prev, end: e.target.value }))}
-                className="flex-1 bg-[#222] border border-[#444] rounded p-2 text-sm text-white"
+                className="flex-1 bg-gray-100 dark:bg-[#222] border border-gray-200 dark:border-[#444] rounded p-2 text-sm text-gray-900 dark:text-white"
               />
             </div>
+
           </div>
 
           {/* Cloud Cover */}
           <div>
-            <label className="flex items-center gap-2 text-xs font-bold text-gray-400 mb-2">
+            <label className="flex items-center gap-2 text-xs font-bold text-gray-500 dark:text-gray-400 mb-2">
               <Cloud size={14} /> {t('max_cloud_cover')}: {cloudCover}%
             </label>
             <input 
@@ -243,7 +247,7 @@ export function SearchFilters({ onSearch }: SearchFiltersProps) {
           {/* Data Sources */}
           <div>
             <div className="flex items-center justify-between mb-2">
-              <label className="flex items-center gap-2 text-xs font-bold text-gray-400">
+              <label className="flex items-center gap-2 text-xs font-bold text-gray-500 dark:text-gray-400">
                 <Satellite size={14} /> {t('data_sources')}
               </label>
               {availableSources.length > 0 && (
@@ -265,11 +269,11 @@ export function SearchFilters({ onSearch }: SearchFiltersProps) {
                 {availableSources.map(source => (
                   <label 
                     key={source.id}
-                    className={`flex items-center gap-2 p-2 rounded border cursor-pointer transition-colors ${
-                      selectedSources.includes(source.id) 
-                        ? getDataTypeStyle(source.dataType)
-                        : 'bg-[#222] border-[#444] hover:border-[#555]'
-                    }`}
+          className={`flex items-center gap-2 p-2 rounded border cursor-pointer transition-colors ${
+            selectedSources.includes(source.id) 
+              ? getDataTypeStyle(source.dataType)
+              : 'bg-gray-100 dark:bg-[#222] border-gray-200 dark:border-[#444] hover:border-gray-300 dark:hover:border-[#555]'
+          }`}
                   >
                     <input 
                       type="checkbox"
@@ -289,14 +293,14 @@ export function SearchFilters({ onSearch }: SearchFiltersProps) {
 
           {/* Sort Options */}
           <div>
-            <label className="flex items-center gap-2 text-xs font-bold text-gray-400 mb-2">
+            <label className="flex items-center gap-2 text-xs font-bold text-gray-500 dark:text-gray-400 mb-2">
               <ArrowUpDown size={14} /> {t('sort_by')}
             </label>
             <div className="flex gap-2">
               <select 
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
-                className="flex-1 bg-[#222] border border-[#444] rounded p-2 text-sm text-white"
+                className="flex-1 bg-gray-100 dark:bg-[#222] border border-gray-200 dark:border-[#444] rounded p-2 text-sm text-gray-900 dark:text-white"
               >
                 <option value="datetime">{t('capture_date')}</option>
                 <option value="cloudCover">{t('cloud_cover')}</option>
@@ -304,21 +308,22 @@ export function SearchFilters({ onSearch }: SearchFiltersProps) {
               </select>
               <button
                 onClick={() => setSortOrder(prev => prev === 'asc' ? 'desc' : 'asc')}
-                className={`px-3 py-2 bg-[#222] border border-[#444] rounded text-sm hover:border-[#555] ${
-                  sortOrder === 'asc' ? 'text-blue-400' : 'text-white'
+                className={`px-3 py-2 bg-gray-100 dark:bg-[#222] border border-gray-200 dark:border-[#444] rounded text-sm hover:border-gray-400 dark:hover:border-[#555] ${
+                  sortOrder === 'asc' ? 'text-blue-600 dark:text-blue-400' : 'text-gray-900 dark:text-white'
                 }`}
                 title={sortOrder === 'asc' ? t('ascending') : t('descending')}
               >
                 {sortOrder === 'asc' ? '↑' : '↓'}
               </button>
             </div>
+
           </div>
 
           {/* Action Buttons */}
-          <div className="flex justify-end gap-2 pt-2 border-t border-[#333]">
+          <div className="flex justify-end gap-2 pt-2 border-t border-gray-200 dark:border-[#333]">
             <button 
               onClick={handleReset}
-              className="px-3 py-1.5 text-xs text-gray-400 hover:text-white"
+              className="px-3 py-1.5 text-xs text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
             >
               {t('reset')}
             </button>

@@ -66,7 +66,7 @@ export function DownloadHistory({ onSelectImage }: DownloadHistoryProps) {
         ) : history?.map((item) => (
           <div 
             key={item.id} 
-            className="group relative flex bg-[#2a2a2a] rounded-md border border-[#333] overflow-hidden hover:border-[#555] transition-colors cursor-pointer"
+            className="group relative flex bg-white dark:bg-[#2a2a2a] rounded-md border border-gray-200 dark:border-[#333] overflow-hidden hover:border-blue-400 dark:hover:border-[#555] transition-colors cursor-pointer"
             onClick={() => onSelectImage(item.url)}
           >
             <div className="w-16 h-16 flex-shrink-0">
@@ -77,7 +77,7 @@ export function DownloadHistory({ onSelectImage }: DownloadHistoryProps) {
               />
             </div>
             <div className="flex-1 p-2 overflow-hidden">
-              <div className="text-xs font-bold truncate mb-1 text-white">
+              <div className="text-xs font-bold truncate mb-1 text-gray-900 dark:text-white">
                 {item.title || t('untitled')}
               </div>
               <div className="text-[10px] text-gray-500">

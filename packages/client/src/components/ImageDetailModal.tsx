@@ -61,11 +61,11 @@ export function ImageDetailModal({ image, isOpen, onClose, onViewOnMap }: ImageD
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
       <div 
-        className="bg-[#1a1a1a] border border-[#333] rounded-lg shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col md:flex-row"
+        className="bg-white dark:bg-[#1a1a1a] border border-gray-200 dark:border-[#333] rounded-lg shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col md:flex-row transition-colors"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Left: Image Preview */}
-        <div className="md:w-2/5 bg-black flex flex-col border-b md:border-b-0 md:border-r border-[#333]">
+        <div className="md:w-2/5 bg-gray-50 dark:bg-black flex flex-col border-b md:border-b-0 md:border-r border-gray-200 dark:border-[#333]">
           <div className="relative flex-1 min-h-[200px]">
             <ImageThumbnail 
               src={image.thumbnail_url} 
@@ -73,26 +73,27 @@ export function ImageDetailModal({ image, isOpen, onClose, onViewOnMap }: ImageD
               className="absolute inset-0 h-full w-full"
             />
           </div>
-          <div className="p-4 bg-[#222] border-t border-[#333] space-y-2">
+          <div className="p-4 bg-gray-100 dark:bg-[#222] border-t border-gray-200 dark:border-[#333] space-y-2">
             <button 
               onClick={handleView}
-              className="w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-500 text-white py-2 rounded font-bold transition-colors"
+              className="w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-500 text-white py-2 rounded font-bold transition-colors shadow-sm"
             >
               <MapPin size={18} /> {t('view_on_map')}
             </button>
             <button 
               onClick={() => setShowExportModal(true)}
-              className="w-full flex items-center justify-center gap-2 bg-green-600 hover:bg-green-500 text-white py-2 rounded font-bold transition-colors"
+              className="w-full flex items-center justify-center gap-2 bg-green-600 hover:bg-green-500 text-white py-2 rounded font-bold transition-colors shadow-sm"
             >
               <Download size={18} /> {t('download')}
             </button>
+
 
             {sourceUrl && (
               <a 
                 href={sourceUrl} 
                 target="_blank" 
                 rel="noopener noreferrer"
-                className="w-full flex items-center justify-center gap-2 bg-[#333] hover:bg-[#444] text-white py-2 rounded font-bold transition-colors"
+                className="w-full flex items-center justify-center gap-2 bg-gray-800 dark:bg-[#333] hover:bg-gray-700 dark:hover:bg-[#444] text-white py-2 rounded font-bold transition-colors"
               >
                 <ExternalLink size={18} /> {t('original_source')}
               </a>
@@ -101,26 +102,27 @@ export function ImageDetailModal({ image, isOpen, onClose, onViewOnMap }: ImageD
         </div>
 
         {/* Right: Metadata */}
-        <div className="flex-1 flex flex-col min-w-0">
+        <div className="flex-1 flex flex-col min-w-0 bg-white dark:bg-zinc-900">
           {/* Header */}
-          <div className="flex items-center justify-between p-4 border-b border-[#333]">
-            <h2 className="text-xl font-bold text-white truncate pr-4">{image.title}</h2>
+          <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-[#333]">
+            <h2 className="text-xl font-bold text-gray-900 dark:text-white truncate pr-4">{image.title}</h2>
             <div className="flex items-center gap-2">
               <button 
                 onClick={handleCopy}
-                className="p-2 text-gray-400 hover:text-white rounded hover:bg-[#333] transition-colors"
+                className="p-2 text-gray-400 hover:text-gray-900 dark:hover:text-white rounded hover:bg-gray-100 dark:hover:bg-[#333] transition-colors"
                 title={t('copy_metadata')}
               >
                 {copied ? <Check size={20} className="text-green-500" /> : <Copy size={20} />}
               </button>
               <button 
                 onClick={onClose}
-                className="p-2 text-gray-400 hover:text-white rounded hover:bg-[#333] transition-colors"
+                className="p-2 text-gray-400 hover:text-gray-900 dark:hover:text-white rounded hover:bg-gray-100 dark:hover:bg-[#333] transition-colors"
               >
                 <X size={24} />
               </button>
             </div>
           </div>
+
 
           {/* Content */}
           <div className="flex-1 overflow-y-auto p-6">

@@ -82,14 +82,12 @@ function AppContent() {
 
   return (
     <>
-      <Router>
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/login" element={<Login />} />
-          <Route path="/dashboard" element={<Dashboard />} />
-          <Route path="/collections/:id" element={<PublicCollection />} />
-        </Routes>
-      </Router>
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/collections/:id" element={<PublicCollection />} />
+      </Routes>
       <KeyboardShortcutsHelp isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} />
     </>
   );
@@ -97,13 +95,15 @@ function AppContent() {
 
 function App() {
   return (
-    <ThemeProvider defaultTheme="dark" storageKey="vite-ui-theme">
-      <AuthProvider>
-        <ShortcutProvider>
-          <AppContent />
-        </ShortcutProvider>
-      </AuthProvider>
-    </ThemeProvider>
+    <Router>
+      <ThemeProvider defaultTheme="dark" storageKey="vite-ui-theme">
+        <AuthProvider>
+          <ShortcutProvider>
+            <AppContent />
+          </ShortcutProvider>
+        </AuthProvider>
+      </ThemeProvider>
+    </Router>
   );
 }
 

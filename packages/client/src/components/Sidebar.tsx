@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Layers, Image as ImageIcon, Plus, RefreshCw, LogIn, LogOut, FolderHeart, LayoutDashboard, Download, Sun, Moon, Activity } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import Skeleton from 'react-loading-skeleton';
@@ -228,7 +228,7 @@ export function Sidebar({
                   </div>
                 ))
               ) : images.length === 0 ? (
-                <div className="text-sm text-gray-500 italic">{t('no_results')}</div>
+                <div className="text-sm text-gray-500 dark:text-gray-400 italic">{t('no_results')}</div>
               ) : (
                 <div
                   style={{
@@ -268,10 +268,10 @@ export function Sidebar({
 
                           <div className="flex-1 p-2 min-w-0">
                             <div className="text-xs font-bold truncate text-gray-900 dark:text-white mb-1">{img.title || t('untitled')}</div>
-                            <div className="text-[10px] text-gray-500 truncate mb-1">
+                            <div className="text-[10px] text-gray-500 dark:text-gray-400 truncate mb-1">
                               {typeof img.metadata === 'string' ? JSON.parse(img.metadata).sourceName || img.url : (img.metadata as any).sourceName || img.url}
                             </div>
-                            <div className="text-[9px] text-gray-500 dark:text-gray-600 uppercase">
+                            <div className="text-[9px] text-gray-500 dark:text-gray-400 dark:text-gray-600 uppercase">
                               {new Date(img.created_at).toLocaleDateString()}
                             </div>
                           </div>
@@ -286,29 +286,29 @@ export function Sidebar({
         ) : (
           <div className="flex flex-col gap-6">
             <div>
-              <label className="block mb-2 text-xs font-bold text-gray-400 uppercase tracking-wider">{t('min_max_value')}</label>
+              <label className="block mb-2 text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{t('min_max_value')}</label>
               <div className="flex gap-2">
                 <input 
                   type="number" 
                   value={vizParams.min} 
                   onChange={(e) => setVizParams({...vizParams, min: Number(e.target.value)})}
-                  className="flex-1 p-2 bg-[#222] border border-[#333] rounded text-white text-xs"
+                  className="flex-1 p-2 bg-gray-100 dark:bg-[#222] border border-gray-200 dark:border-[#333] rounded text-gray-900 dark:text-white text-xs"
                 />
                 <input 
                   type="number" 
                   value={vizParams.max} 
                   onChange={(e) => setVizParams({...vizParams, max: Number(e.target.value)})}
-                  className="flex-1 p-2 bg-[#222] border border-[#333] rounded text-white text-xs"
+                  className="flex-1 p-2 bg-gray-100 dark:bg-[#222] border border-gray-200 dark:border-[#333] rounded text-gray-900 dark:text-white text-xs"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block mb-2 text-xs font-bold text-gray-400 uppercase tracking-wider">{t('rgb_bands')}</label>
+              <label className="block mb-2 text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{t('rgb_bands')}</label>
               <div className="flex gap-2">
                 {['R', 'G', 'B'].map((channel, idx) => (
                   <div key={channel} className="flex-1">
-                    <div className="text-[9px] text-gray-500 mb-1 text-center font-bold">{channel}</div>
+                    <div className="text-[9px] text-gray-500 dark:text-gray-400 mb-1 text-center font-bold">{channel}</div>
                     <input 
                       type="number" 
                       min="1"
@@ -318,14 +318,14 @@ export function Sidebar({
                         newBands[idx] = Number(e.target.value);
                         setVizParams({...vizParams, bands: newBands});
                       }}
-                      className="w-full p-2 bg-[#222] border border-[#333] rounded text-white text-xs text-center"
+                      className="w-full p-2 bg-gray-100 dark:bg-[#222] border border-gray-200 dark:border-[#333] rounded text-gray-900 dark:text-white text-xs text-center"
                     />
                   </div>
                 ))}
               </div>
             </div>
             
-            <div className="p-3 bg-[#222] rounded border border-[#333] text-[11px] text-gray-500 italic leading-relaxed">
+            <div className="p-3 bg-gray-100 dark:bg-[#222] rounded border border-gray-200 dark:border-[#333] text-[11px] text-gray-500 dark:text-gray-400 italic leading-relaxed">
               {t('visual_tip')}
             </div>
           </div>
@@ -335,10 +335,10 @@ export function Sidebar({
       {/* User / Logout Section */}
       <div className="p-4 border-t border-gray-200 dark:border-[#333] bg-gray-50 dark:bg-[#1a1a1a]">
         <div className="flex items-center justify-between mb-4">
-          <div className="text-[10px] text-gray-500 uppercase font-bold tracking-tight">{t('theme')}</div>
+          <div className="text-[10px] text-gray-500 dark:text-gray-400 uppercase font-bold tracking-tight">{t('theme')}</div>
           <button 
             onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-            className="p-2 rounded-md hover:bg-gray-200 dark:hover:bg-[#222] transition-all text-gray-600 dark:text-gray-400"
+            className="p-2 rounded-md hover:bg-gray-200 dark:hover:bg-[#222] transition-all text-gray-600 dark:text-gray-500 dark:text-gray-400"
             title={theme === 'dark' ? t('light_mode') : t('dark_mode')}
           >
             {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
@@ -348,24 +348,24 @@ export function Sidebar({
         {user ? (
           <div className="flex items-center justify-between">
             <div className="min-w-0">
-              <div className="text-[10px] text-gray-500 uppercase font-bold tracking-tight">{t('welcome')}</div>
+              <div className="text-[10px] text-gray-500 dark:text-gray-400 uppercase font-bold tracking-tight">{t('welcome')}</div>
               <div className="text-xs font-bold text-gray-900 dark:text-white truncate">{user.name} ({user.country})</div>
             </div>
             <button 
               onClick={logout} 
-              className="p-2 text-gray-500 hover:text-red-500 hover:bg-red-50 dark:hover:bg-[#222] rounded transition-all" 
+              className="p-2 text-gray-500 dark:text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-[#222] rounded transition-all" 
               title={t('logout')}
             >
               <LogOut size={18} />
             </button>
           </div>
         ) : (
-          <button 
-            onClick={() => navigate('/login')}
+          <Link 
+            to="/login"
             className="w-full py-2 bg-blue-600 hover:bg-blue-500 text-white rounded flex items-center justify-center gap-2 transition-colors font-bold text-sm"
           >
             <LogIn size={16} /> {t('login')}
-          </button>
+          </Link>
         )}
       </div>
 

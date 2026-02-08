@@ -24,7 +24,7 @@ export function ImageThumbnail({ src, alt, className = '', onViewDetail }: Image
   const renderContent = () => {
     if (!src || error) {
       return (
-        <div className="flex items-center justify-center bg-[#2a2a2a] text-gray-500 w-full h-full">
+        <div className="flex items-center justify-center bg-gray-100 dark:bg-[#2a2a2a] text-gray-400 dark:text-gray-500 w-full h-full">
           <ImageOff size={24} />
         </div>
       );
@@ -33,7 +33,7 @@ export function ImageThumbnail({ src, alt, className = '', onViewDetail }: Image
     return (
       <>
         {loading && (
-          <div className="absolute inset-0 flex items-center justify-center text-gray-500 z-10">
+          <div className="absolute inset-0 flex items-center justify-center text-gray-400 dark:text-gray-500 z-10">
             <Loader2 size={24} className="animate-spin" />
           </div>
         )}
@@ -41,7 +41,7 @@ export function ImageThumbnail({ src, alt, className = '', onViewDetail }: Image
           src={src}
           alt={alt}
           effect="opacity"
-          placeholder={<div className="w-full h-full bg-[#2a2a2a]" />}
+          placeholder={<div className="w-full h-full bg-gray-100 dark:bg-[#2a2a2a]" />}
           className={`w-full h-full object-cover transition-opacity duration-300 ${
             loading ? 'opacity-0' : 'opacity-100'
           }`}
@@ -56,7 +56,7 @@ export function ImageThumbnail({ src, alt, className = '', onViewDetail }: Image
   };
 
   return (
-    <div className={`relative overflow-hidden bg-[#2a2a2a] group ${className}`}>
+    <div className={`relative overflow-hidden bg-gray-100 dark:bg-[#2a2a2a] group ${className}`}>
       {renderContent()}
       
       {/* Detail Overlay - Always show on hover if callback provided */}

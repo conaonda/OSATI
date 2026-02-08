@@ -53,17 +53,17 @@ export function KeyboardShortcutsHelp({ isOpen, onClose }: KeyboardShortcutsHelp
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
       <div 
-        className="bg-[#1a1a1a] border border-[#333] rounded-lg shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[80vh]"
+        className="bg-white dark:bg-[#1a1a1a] border border-gray-200 dark:border-[#333] rounded-lg shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[80vh]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between p-5 border-b border-[#333]">
+        <div className="flex items-center justify-between p-5 border-b border-gray-200 dark:border-[#333]">
           <div className="flex items-center gap-3">
             <div className="p-2 bg-blue-500/10 rounded-lg">
               <Keyboard size={24} className="text-blue-400" />
             </div>
             <div>
-              <h2 className="text-xl font-bold text-white tracking-tight">
+              <h2 className="text-xl font-bold text-gray-900 dark:text-white tracking-tight">
                 {t('keyboard_shortcuts')}
               </h2>
               <p className="text-sm text-gray-500 mt-0.5">
@@ -73,7 +73,7 @@ export function KeyboardShortcutsHelp({ isOpen, onClose }: KeyboardShortcutsHelp
           </div>
           <button 
             onClick={onClose}
-            className="p-2 text-gray-400 hover:text-white rounded-lg hover:bg-[#333] transition-colors"
+            className="p-2 text-gray-400 hover:text-gray-900 dark:hover:text-white rounded-lg hover:bg-gray-100 dark:hover:bg-[#333] transition-colors"
           >
             <X size={20} />
           </button>
@@ -91,9 +91,9 @@ export function KeyboardShortcutsHelp({ isOpen, onClose }: KeyboardShortcutsHelp
               {displayedShortcuts.map((shortcut) => (
                 <div 
                   key={shortcut.id}
-                  className="flex items-center justify-between p-3 rounded-lg hover:bg-[#252525] border border-transparent hover:border-[#333] transition-all group"
+                  className="flex items-center justify-between p-3 rounded-lg hover:bg-gray-100 dark:hover:bg-[#252525] border border-transparent hover:border-gray-200 dark:hover:border-[#333] transition-all group"
                 >
-                  <span className="text-sm text-gray-300 font-medium group-hover:text-white transition-colors">
+                  <span className="text-sm text-gray-700 dark:text-gray-300 font-medium group-hover:text-gray-900 dark:group-hover:text-white transition-colors">
                     {/* Try to translate description, fallback to description text, fallback to ID */}
                     {shortcut.description ? t(shortcut.description) : shortcut.id}
                   </span>
@@ -101,7 +101,7 @@ export function KeyboardShortcutsHelp({ isOpen, onClose }: KeyboardShortcutsHelp
                     {shortcut.keys.map((key, i) => (
                       <kbd 
                         key={i}
-                        className="px-2.5 py-1 min-w-[1.5rem] text-center bg-[#333] border border-[#444] rounded text-xs font-mono text-gray-200 shadow-sm group-hover:bg-[#444] group-hover:border-[#555] group-hover:text-white transition-colors"
+                        className="px-2.5 py-1 min-w-[1.5rem] text-center bg-gray-100 dark:bg-[#333] border border-gray-200 dark:border-[#444] rounded text-xs font-mono text-gray-700 dark:text-gray-200 shadow-sm group-hover:bg-gray-200 dark:group-hover:bg-[#444] group-hover:border-gray-300 dark:group-hover:border-[#555] group-hover:text-gray-900 dark:group-hover:text-white transition-colors"
                       >
                         {formatKey(key)}
                       </kbd>
@@ -114,7 +114,7 @@ export function KeyboardShortcutsHelp({ isOpen, onClose }: KeyboardShortcutsHelp
         </div>
 
         {/* Footer */}
-        <div className="p-4 border-t border-[#333] bg-[#222]/50 text-center">
+        <div className="p-4 border-t border-gray-200 dark:border-[#333] bg-gray-50 dark:bg-[#222]/50 text-center">
           <p className="text-xs text-gray-500">
             {t('shortcuts_footer') || 'Customize these in Settings'}
           </p>

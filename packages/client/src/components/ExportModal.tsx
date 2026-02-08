@@ -70,18 +70,18 @@ export function ExportModal({ isOpen, onClose, type = 'image', id, name }: Expor
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
       <div 
-        className="bg-[#1a1a1a] border border-[#333] rounded-lg shadow-2xl w-full max-w-md"
+        className="bg-white dark:bg-[#1a1a1a] border border-gray-200 dark:border-[#333] rounded-lg shadow-2xl w-full max-w-md"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b border-[#333]">
+        <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-[#333]">
           <div className="flex items-center gap-2">
             <Download size={20} className="text-blue-400" />
-            <h2 className="text-lg font-bold text-white">{t('export_format') || 'Export Format'}</h2>
+            <h2 className="text-lg font-bold text-gray-900 dark:text-white">{t('export_format') || 'Export Format'}</h2>
           </div>
           <button 
             onClick={onClose}
-            className="p-2 text-gray-400 hover:text-white rounded hover:bg-[#333] transition-colors"
+            className="p-2 text-gray-400 hover:text-gray-900 dark:hover:text-white rounded hover:bg-gray-100 dark:hover:bg-[#333] transition-colors"
           >
             <X size={20} />
           </button>
@@ -98,7 +98,7 @@ export function ExportModal({ isOpen, onClose, type = 'image', id, name }: Expor
             <button
               onClick={() => handleExport('geotiff')}
               disabled={loading !== null}
-              className="w-full flex items-center gap-4 p-4 bg-[#252525] hover:bg-[#2a2a2a] border border-[#333] rounded-lg transition-colors disabled:opacity-50"
+              className="w-full flex items-center gap-4 p-4 bg-gray-50 dark:bg-[#252525] hover:bg-gray-100 dark:hover:bg-[#2a2a2a] border border-gray-200 dark:border-[#333] rounded-lg transition-colors disabled:opacity-50"
             >
               <div className="p-2 bg-green-600/20 rounded-lg">
                 {loading === 'geotiff' ? (
@@ -108,7 +108,7 @@ export function ExportModal({ isOpen, onClose, type = 'image', id, name }: Expor
                 )}
               </div>
               <div className="text-left">
-                <div className="font-semibold text-white">{t('geotiff_image') || 'GeoTIFF Image'}</div>
+                <div className="font-semibold text-gray-900 dark:text-white">{t('geotiff_image') || 'GeoTIFF Image'}</div>
                 <div className="text-sm text-gray-400">{t('geotiff_desc') || 'Original satellite imagery file'}</div>
               </div>
             </button>
@@ -118,7 +118,7 @@ export function ExportModal({ isOpen, onClose, type = 'image', id, name }: Expor
           <button
             onClick={() => handleExport('geojson')}
             disabled={loading !== null}
-            className="w-full flex items-center gap-4 p-4 bg-[#252525] hover:bg-[#2a2a2a] border border-[#333] rounded-lg transition-colors disabled:opacity-50"
+            className="w-full flex items-center gap-4 p-4 bg-gray-50 dark:bg-[#252525] hover:bg-gray-100 dark:hover:bg-[#2a2a2a] border border-gray-200 dark:border-[#333] rounded-lg transition-colors disabled:opacity-50"
           >
             <div className="p-2 bg-blue-600/20 rounded-lg">
               {loading === 'geojson' ? (
@@ -127,17 +127,17 @@ export function ExportModal({ isOpen, onClose, type = 'image', id, name }: Expor
                 <FileJson size={24} className="text-blue-400" />
               )}
             </div>
-            <div className="text-left">
-              <div className="font-semibold text-white">{t('geojson')}</div>
-              <div className="text-sm text-gray-400">{t('geojson_desc') || 'Metadata with geometry'}</div>
-            </div>
+              <div className="text-left">
+                <div className="font-semibold text-gray-900 dark:text-white">{t('geojson')}</div>
+                <div className="text-sm text-gray-500 dark:text-gray-400">{t('geojson_desc') || 'Metadata with geometry'}</div>
+              </div>
           </button>
 
           {/* CSV Option */}
           <button
             onClick={() => handleExport('csv')}
             disabled={loading !== null}
-            className="w-full flex items-center gap-4 p-4 bg-[#252525] hover:bg-[#2a2a2a] border border-[#333] rounded-lg transition-colors disabled:opacity-50"
+            className="w-full flex items-center gap-4 p-4 bg-gray-50 dark:bg-[#252525] hover:bg-gray-100 dark:hover:bg-[#2a2a2a] border border-gray-200 dark:border-[#333] rounded-lg transition-colors disabled:opacity-50"
           >
             <div className="p-2 bg-orange-600/20 rounded-lg">
               {loading === 'csv' ? (
@@ -146,18 +146,18 @@ export function ExportModal({ isOpen, onClose, type = 'image', id, name }: Expor
                 <FileSpreadsheet size={24} className="text-orange-400" />
               )}
             </div>
-            <div className="text-left">
-              <div className="font-semibold text-white">{t('csv')}</div>
-              <div className="text-sm text-gray-400">{t('csv_desc') || 'Spreadsheet-compatible format'}</div>
-            </div>
+              <div className="text-left">
+                <div className="font-semibold text-gray-900 dark:text-white">{t('csv')}</div>
+                <div className="text-sm text-gray-500 dark:text-gray-400">{t('csv_desc') || 'Spreadsheet-compatible format'}</div>
+              </div>
           </button>
         </div>
 
         {/* Footer */}
-        <div className="p-4 border-t border-[#333]">
+        <div className="p-4 border-t border-gray-200 dark:border-[#333]">
           <button
             onClick={onClose}
-            className="w-full py-2 text-gray-400 hover:text-white transition-colors"
+            className="w-full py-2 text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors"
           >
             {t('cancel') || 'Cancel'}
           </button>

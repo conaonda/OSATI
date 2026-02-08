@@ -8,6 +8,7 @@ import VectorSource from 'ol/source/Vector';
 import Cluster from 'ol/source/Cluster';
 import GeoTIFF from 'ol/source/GeoTIFF';
 import OSM from 'ol/source/OSM';
+import Point from 'ol/geom/Point';
 import GeoJSON from 'ol/format/GeoJSON';
 import { Circle as CircleStyle, Fill, Stroke, Style, Text } from 'ol/style';
 import { defaults as defaultControls } from 'ol/control';
@@ -104,11 +105,23 @@ export function MapComponent({
     const vectorSource = new VectorSource();
     vectorSourceRef.current = vectorSource;
 
-    // Cluster Source
+    // Cluster Source - with centroid support for non-Point geometries
     const clusterSource = new Cluster({
       distance: 40,
       source: vectorSource,
+      geometryFunction: (feature) => {
+        const geometry = feature.getGeometry();
+        if (geometry?.getType() === 'Point') {
+          return geometry as any;
+        } else if (geometry) {
+          // Use centroid or first coordinate for polygons/lines
+          const extent = geometry.getExtent();
+          return new Point([(extent[0] + extent[2]) / 2, (extent[1] + extent[3]) / 2]);
+        }
+        return null;
+      }
     });
+
 
     // Cluster Layer (Low Zoom)
     const clusterLayer = new VectorLayer({
@@ -340,6 +353,18 @@ export function MapComponent({
       normalize: true
     });
 
+    // Handle loading state
+    const handleSourceChange = () => {
+      const state = source.getState();
+      if (state === 'ready' || state === 'error') {
+        setIsLoading(false);
+        if (state === 'error') {
+          setErrorMsg(t('failed_load_image'));
+        }
+      }
+    };
+    source.on('change', handleSourceChange);
+
     // V08-PERF-03: Pre-decode metadata in worker to avoid UI lag
     const worker = new CogDecoderWorker();
     worker.postMessage({ url: cogUrl });
@@ -362,6 +387,7 @@ export function MapComponent({
 
     // Zoom to extent
     source.getView().then((viewConfig) => {
+      setIsLoading(false);
       if (!mapInstance.current || !viewConfig.extent) return;
       const sourceProjection = viewConfig.projection;
       const mapProjection = mapInstance.current.getView().getProjection();
@@ -374,9 +400,16 @@ export function MapComponent({
         }
       }
       mapInstance.current.getView().fit(extentToFit, { padding: [50, 50, 50, 50], duration: 500 });
+    }).catch(err => {
+      console.error('Failed to get view config:', err);
+      setIsLoading(false);
     });
 
-  }, [cogUrl]);
+    return () => {
+      source.un('change', handleSourceChange);
+    };
+
+  }, [cogUrl, t]);
 
   // Handle Comparison Layer (Swipe)
   useEffect(() => {
