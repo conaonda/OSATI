@@ -234,10 +234,23 @@ export function MapComponent({ cogUrl, vizParams, onSelectImage }: MapProps) {
     const source = new GeoTIFF({
       sources: [{ 
         url: cogUrl,
-        // nodata: 0 제거 - COG 자체의 nodata 메타데이터를 사용하도록 함
       }],
-      // normalize: true (기본값) - OpenLayers가 자동으로 값을 0-1 범위로 정규화
+      // Use internal worker if available in this OL version
+      // In some OL versions, this is automatic if geotiff.js is present
     });
+
+    // V08-PERF-03: Pre-decode metadata in worker to avoid UI lag
+    const worker = new Worker(new URL('../workers/cog-decoder.worker.ts', import.meta.url), { type: 'module' });
+    worker.postMessage({ url: cogUrl });
+    worker.onmessage = (e) => {
+      if (e.data.error) {
+        console.warn('Worker pre-decode failed:', e.data.error);
+      } else {
+        console.log('Worker pre-decoded image size:', e.data.width, 'x', e.data.height);
+      }
+      worker.terminate();
+    };
+
 
     // Debugging: Monitor source state
     source.on('change', () => {

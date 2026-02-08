@@ -1,8 +1,25 @@
 import { Elysia, t } from 'elysia';
+import { jwt } from '@elysiajs/jwt';
 import { DB } from './db';
 
+// Helper to check auth (similar to collections.ts)
+const checkAuth = async (jwt: any, headers: any) => {
+  const authHeader = headers['authorization'];
+  if (!authHeader?.startsWith('Bearer ')) {
+    return null;
+  }
+  const token = authHeader.slice(7);
+  const payload = await jwt.verify(token);
+  return payload;
+};
+
 export const images = new Elysia({ prefix: '/images' })
+  .use(jwt({
+    name: 'jwt',
+    secret: process.env.JWT_SECRET || 'dev_secret_do_not_use_in_prod'
+  }))
   // GET /images/sources - 사용 가능한 데이터 소스 목록
+
   .get('/sources', () => {
     const sources = DB.query(`
       SELECT DISTINCT 
@@ -17,6 +34,25 @@ export const images = new Elysia({ prefix: '/images' })
     `).all();
     return sources;
   })
+
+  // GET /images/downloads - 로그인한 사용자의 다운로드 이력 조회
+  .get('/downloads', async ({ jwt, headers, set }) => {
+    const user = await checkAuth(jwt, headers);
+    if (!user) {
+      set.status = 401;
+      return { error: 'Unauthorized' };
+    }
+
+    const history = DB.query(`
+      SELECT h.id, h.downloaded_at, i.title, i.thumbnail_url, i.url
+      FROM download_history h
+      JOIN images i ON h.image_id = i.id
+      WHERE h.user_id = $userId
+      ORDER BY h.downloaded_at DESC
+    `).all({ $userId: user.id });
+
+    return history;
+  })
   
   // GET /images - 이미지 목록 조회 (필터링, 정렬 지원)
   .get('/', ({ query }) => {
@@ -26,12 +62,19 @@ export const images = new Elysia({ prefix: '/images' })
     const endDate = query.end_date;
     const maxCloudCover = query.max_cloud_cover !== undefined ? Number(query.max_cloud_cover) : undefined;
     const source = query.source;
+    const includeInvalid = query.include_invalid === 'true';
     const sortBy = query.sort_by || 'created_at';
     const sortOrder = query.sort_order || 'desc';
     
     // 동적 SQL 쿼리 구성
     let sql = `SELECT * FROM images WHERE 1=1`;
     const params: Record<string, any> = {};
+
+    // 유효한 이미지만 조회 (관리자 제외)
+    if (!includeInvalid) {
+      sql += ` AND is_valid = 1`;
+    }
+
     
     // 날짜 범위 필터
     if (startDate) {
@@ -92,10 +135,12 @@ export const images = new Elysia({ prefix: '/images' })
       end_date: t.Optional(t.String()),
       max_cloud_cover: t.Optional(t.Numeric()),
       source: t.Optional(t.String()),
+      include_invalid: t.Optional(t.String()),
       sort_by: t.Optional(t.String()),
       sort_order: t.Optional(t.String())
     })
   })
+
   
   // GET /images/:id - 개별 이미지 조회
   .get('/:id', ({ params, set }) => {
@@ -110,17 +155,32 @@ export const images = new Elysia({ prefix: '/images' })
   })
 
   // GET /images/:id/download - GeoTIFF 다운로드 (리다이렉트)
-  .get('/:id/download', ({ params, set, redirect }) => {
+  .get('/:id/download', async ({ params, set, redirect, jwt, headers }) => {
     const image = DB.query('SELECT * FROM images WHERE id = $id').get({ $id: params.id }) as any;
     if (!image) {
       set.status = 404;
       return { error: 'Image not found' };
     }
+
+    // 기록 다운로드 이력
+    const user = await checkAuth(jwt, headers);
+    if (user) {
+      try {
+        DB.query(`
+          INSERT INTO download_history (user_id, image_id) 
+          VALUES ($userId, $imageId)
+        `).run({ $userId: user.id, $imageId: params.id });
+      } catch (error) {
+        console.error('Failed to record download history:', error);
+      }
+    }
+
     // 원본 COG URL로 리다이렉트
     return redirect(image.url);
   }, {
     params: t.Object({ id: t.Numeric() })
   })
+
 
   // GET /images/:id/export - 메타데이터 내보내기 (GeoJSON/CSV)
   .get('/:id/export', ({ params, query, set }) => {

@@ -31,10 +31,12 @@ export function initDB() {
       metadata JSON,
       thumbnail_url TEXT,
       added_by TEXT,
+      is_valid BOOLEAN DEFAULT 1,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       last_validated_at DATETIME
     )
   `);
+
 
   db.run(`
     CREATE TABLE IF NOT EXISTS collections (
@@ -68,7 +70,19 @@ export function initDB() {
     )
   `);
 
+  db.run(`
+    CREATE TABLE IF NOT EXISTS download_history (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id TEXT NOT NULL,
+      image_id INTEGER NOT NULL,
+      downloaded_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY(user_id) REFERENCES users(id),
+      FOREIGN KEY(image_id) REFERENCES images(id)
+    )
+  `);
+
   // --- Migrations ---
+
 
   // v0.6.0: Ensure collections.is_public exists
   try {
@@ -108,8 +122,22 @@ export function initDB() {
   } catch (error) {
     console.error('Migration [v0.6] Failed (views):', error);
   }
+
+  // v0.7.0: Add is_valid to images
+  try {
+    const tableInfo = db.query("PRAGMA table_info(images)").all() as any[];
+    const hasIsValid = tableInfo.some(col => col.name === 'is_valid');
+    
+    if (!hasIsValid) {
+      console.log('Migration [v0.7]: Adding is_valid column to images table...');
+      db.run("ALTER TABLE images ADD COLUMN is_valid BOOLEAN DEFAULT 1");
+    }
+  } catch (error) {
+    console.error('Migration [v0.7] Failed (is_valid):', error);
+  }
   
   console.log('Database Initialized.');
+
 }
 
 export const DB = db;

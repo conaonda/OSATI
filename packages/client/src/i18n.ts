@@ -99,7 +99,25 @@ const resources = {
       "basemap_carto_dark": "CartoDB Dark",
       "basemap_carto_light": "CartoDB Light",
       "basemap_terrain": "Terrain",
-      "select_basemap": "Select Basemap"
+      "select_basemap": "Select Basemap",
+      "retry": "Retry",
+      "thumbnail_load_failed": "Failed to load thumbnail",
+      "network_error": "Please check your network connection",
+      "image_not_found": "Image not found",
+      "loading_failed": "Loading failed",
+      "loading_dashboard": "Loading Dashboard...",
+      "geojson": "GeoJSON",
+      "csv": "CSV",
+      "dashboard_subtitle": "Curate Your Earth: Insight & Analytics",
+      "available_in_library": "Available in library",
+      "collected_today": "Collected Today",
+      "new_assets_ingested": "New assets ingested",
+      "active_sources": "Active Sources",
+      "satellites_monitored": "Satellites monitored",
+      "source_distribution": "Source Distribution",
+      "recent_activity_30d": "Recent Activity (30 Days)",
+      "global_coverage": "Global Coverage",
+      "heatmap_visualization": "Heatmap visualization"
     }
   },
   ko: {
@@ -198,9 +216,28 @@ const resources = {
       "basemap_carto_dark": "CartoDB 다크",
       "basemap_carto_light": "CartoDB 라이트",
       "basemap_terrain": "지형도",
-      "select_basemap": "배경지도 선택"
+      "select_basemap": "배경지도 선택",
+      "retry": "다시 시도",
+      "thumbnail_load_failed": "썸네일을 불러올 수 없습니다",
+      "network_error": "네트워크 연결을 확인해주세요",
+      "image_not_found": "이미지를 찾을 수 없습니다",
+      "loading_failed": "로딩에 실패했습니다",
+      "loading_dashboard": "대시보드 로딩 중...",
+      "geojson": "GeoJSON",
+      "csv": "CSV",
+      "dashboard_subtitle": "지구의 데이터를 큐레이션하세요: 통계 및 분석",
+      "available_in_library": "라이브러리에서 사용 가능",
+      "collected_today": "오늘 수집됨",
+      "new_assets_ingested": "새로운 에셋이 수집됨",
+      "active_sources": "활성 소스",
+      "satellites_monitored": "모니터링 중인 위성",
+      "source_distribution": "소스 분포",
+      "recent_activity_30d": "최근 활동 (30일)",
+      "global_coverage": "전체 커버리지",
+      "heatmap_visualization": "히트맵 시각화"
     }
   }
+
 };
 
 i18n

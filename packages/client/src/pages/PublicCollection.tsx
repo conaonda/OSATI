@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Globe, Search, Download, Eye } from 'lucide-react';
+import { ArrowLeft, Globe, Download } from 'lucide-react';
+
 import { useTranslation } from 'react-i18next';
 import { MapComponent } from '../components/MapComponent';
 import { ImageThumbnail } from '../components/ImageThumbnail';
@@ -29,13 +30,8 @@ export function PublicCollection() {
   const [detailImage, setDetailImage] = useState<Image | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  const openDetail = (img: Image, e: React.MouseEvent) => {
-    e.stopPropagation();
-    setDetailImage(img);
-    setIsModalOpen(true);
-  };
-  
   // Viz params for map (read-only default)
+
   const vizParams = { min: 0, max: 255, bands: [1, 2, 3] };
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
 
@@ -139,31 +135,25 @@ export function PublicCollection() {
                 ${selectedImage === img.url ? 'border-blue-500 ring-1 ring-blue-500' : 'border-[#333] hover:border-[#555]'}
               `}
             >
-              <div className="h-32 w-full bg-black relative group/thumb">
+              <div className="h-32 w-full bg-black relative">
                  <ImageThumbnail 
                     src={img.thumbnail_url} 
                     alt={img.title || t('image')} 
                     className="w-full h-full object-cover"
+                    onViewDetail={() => {
+                      setDetailImage(img);
+                      setIsModalOpen(true);
+                    }}
                   />
                   
-                  {/* Hover Overlay */}
-                  <div className="absolute inset-0 bg-black/40 opacity-0 group-hover/thumb:opacity-100 transition-opacity flex items-center justify-center pointer-events-none">
-                    <button 
-                      onClick={(e) => openDetail(img, e)}
-                      className="p-2 bg-white/90 rounded-full text-black hover:bg-white hover:scale-110 transition-all shadow-lg pointer-events-auto"
-                      title={t('view_details')}
-                    >
-                      <Eye size={20} />
-                    </button>
-                  </div>
-
-                  <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 to-transparent p-2">
+                  <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 to-transparent p-2 pointer-events-none">
                     <div className="text-xs font-bold truncate">{img.title || t('untitled')}</div>
                     <div className="text-[10px] text-gray-300">
                       {new Date(img.created_at).toLocaleDateString()}
                     </div>
                   </div>
               </div>
+
             </div>
           ))}
         </div>

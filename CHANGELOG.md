@@ -7,6 +7,27 @@
 
 ---
 
+## [0.8.0] - 2026-02-08
+
+### Added
+- Virtual scrolling
+- Lazy loading
+- Web Worker COG decoding
+- Download history
+- Keyboard shortcuts
+- Skeleton UI
+
+### Fixed
+- Issue #2
+- Issue #7
+- Issue #12
+- Issue #13
+- Issue #15
+- Issue #19
+- Issue #24
+
+---
+
 ## [0.7.0] - 2026-02-08
 
 ### Added

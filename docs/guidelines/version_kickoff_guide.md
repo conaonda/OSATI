@@ -129,6 +129,12 @@
     - 파일 위치: docs/specs/plans/v{현재버전}-implementation-plan.md
     - 예: v0.6 킥오프 시 → docs/specs/plans/v0.6-implementation-plan.md 확인
     - 없으면: 먼저 작성 후 킥오프 진행
+
+[ ] 이전 버전 페르소나 테스트 결과 보고서 확인
+    - 파일 위치: docs/reports/v{이전버전}-persona-test-results.md
+    - 예: v0.9 킥오프 시 → docs/reports/v0.8-persona-test-results.md 확인
+    - 목적: 이전 버전에서 발견된 UX 이슈 및 보완 사항이 계획에 반영되었는지 검증
+
 ```
 
 ### 0.4 작업 환경 준비
@@ -225,6 +231,11 @@
 [ ] 이전 버전 ROADMAP 변경 사항 확인
     - 현재 버전으로 이동된 기능 확인
     - 범위 조정 이력 파악
+
+[ ] 페르소나 테스트 보완 사항 반영 확인
+    - 이전 버전 페르소나 테스트 보고서의 '후속 조치' 항목 검토
+    - 도출된 개선 사항이 현재 버전 구현 계획서(Task Breakdown)에 포함되었는지 확인
+
 ```
 
 #### 1.3.2 릴리스 후 발견된 이슈 검토

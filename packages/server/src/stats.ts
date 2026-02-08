@@ -6,8 +6,9 @@ export const stats = new Elysia({ prefix: '/stats' })
     // Prevent caching
     set.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate';
 
-    // 1. Total Images - Count all records in images table
-    const totalImages = (DB.query('SELECT count(*) as count FROM images').get() as any).count;
+    // 1. Total Images - Count only valid images
+    const totalImages = (DB.query('SELECT count(*) as count FROM images WHERE is_valid = 1').get() as any).count;
+
 
     // 2. Today's Count
     const todayCountRes = DB.query("SELECT count FROM stats_daily_counts WHERE date = date('now')").get() as any;

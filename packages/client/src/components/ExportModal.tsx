@@ -128,7 +128,7 @@ export function ExportModal({ isOpen, onClose, type = 'image', id, name }: Expor
               )}
             </div>
             <div className="text-left">
-              <div className="font-semibold text-white">GeoJSON</div>
+              <div className="font-semibold text-white">{t('geojson')}</div>
               <div className="text-sm text-gray-400">{t('geojson_desc') || 'Metadata with geometry'}</div>
             </div>
           </button>
@@ -147,7 +147,7 @@ export function ExportModal({ isOpen, onClose, type = 'image', id, name }: Expor
               )}
             </div>
             <div className="text-left">
-              <div className="font-semibold text-white">CSV</div>
+              <div className="font-semibold text-white">{t('csv')}</div>
               <div className="text-sm text-gray-400">{t('csv_desc') || 'Spreadsheet-compatible format'}</div>
             </div>
           </button>
