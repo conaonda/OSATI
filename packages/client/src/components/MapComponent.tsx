@@ -1,15 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
+import CogDecoderWorker from '../workers/cog-decoder.worker?worker';
 import Map from 'ol/Map';
 import View from 'ol/View';
 import TileLayer from 'ol/layer/WebGLTile';
-import OLTileLayer from 'ol/layer/Tile'; // Standard TileLayer for Debug
 import VectorLayer from 'ol/layer/Vector';
 import VectorSource from 'ol/source/Vector';
 import Cluster from 'ol/source/Cluster';
 import GeoTIFF from 'ol/source/GeoTIFF';
 import OSM from 'ol/source/OSM';
-import XYZ from 'ol/source/XYZ';
-import TileDebug from 'ol/source/TileDebug'; // Debug Source
 import GeoJSON from 'ol/format/GeoJSON';
 import { Circle as CircleStyle, Fill, Stroke, Style, Text } from 'ol/style';
 import { defaults as defaultControls } from 'ol/control';
@@ -21,6 +19,7 @@ import proj4 from 'proj4';
 import { register } from 'ol/proj/proj4';
 import { transformExtent } from 'ol/proj';
 import { setEPSGLookup } from 'ol/proj/proj4';
+
 
 // Register proj4 with OpenLayers
 register(proj4);
@@ -49,18 +48,21 @@ interface MapProps {
     bands: number[]; // [R, G, B]
   };
   onSelectImage?: (url: string) => void;
+  analysisMode?: 'none' | 'ndvi' | 'swipe';
+  cogUrlCompare?: string | null;
 }
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
-export function MapComponent({ cogUrl, vizParams, onSelectImage }: MapProps) {
+export function MapComponent({ cogUrl, vizParams, onSelectImage, analysisMode = 'none', cogUrlCompare }: MapProps) {
   const { t } = useTranslation();
   const mapRef = useRef<HTMLDivElement>(null);
   const mapInstance = useRef<Map | null>(null);
   const layerRef = useRef<TileLayer | null>(null);
-  const debugLayerRef = useRef<OLTileLayer<TileDebug> | null>(null);
+  const compareLayerRef = useRef<TileLayer | null>(null);
   const baseLayerRef = useRef<TileLayer | null>(null);
   const vectorSourceRef = useRef<VectorSource | null>(null);
+
   const [drawing, setDrawing] = useState(false);
   const [showDebug, setShowDebug] = useState(false);
   const [basemap, setBasemap] = useState<BasemapType>(() => {
@@ -72,6 +74,13 @@ export function MapComponent({ cogUrl, vizParams, onSelectImage }: MapProps) {
   });
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [swipePosition, setSwipePosition] = useState(0.5);
+
+  const swipeRef = useRef(swipePosition);
+  useEffect(() => {
+    swipeRef.current = swipePosition;
+  }, [swipePosition]);
+
 
   // Initialize Map
   useEffect(() => {
@@ -213,7 +222,7 @@ export function MapComponent({ cogUrl, vizParams, onSelectImage }: MapProps) {
     fetchFootprints();
   }, []);
 
-    // Handle COG Layer updates (Overlay)
+  // Handle COG Layer updates (Overlay)
   useEffect(() => {
     if (!mapInstance.current || !cogUrl) {
         if (layerRef.current && mapInstance.current) {
@@ -231,16 +240,19 @@ export function MapComponent({ cogUrl, vizParams, onSelectImage }: MapProps) {
       mapInstance.current.removeLayer(layerRef.current);
     }
 
+    // Determine sources based on analysis mode
+    // For NDVI, we need Band 4 (Red) and Band 8 (NIR)
+    // For now, we assume the provided cogUrl is a multi-band COG
+    // In a real scenario, we might fetch specific bands if they are separate files
     const source = new GeoTIFF({
       sources: [{ 
         url: cogUrl,
       }],
-      // Use internal worker if available in this OL version
-      // In some OL versions, this is automatic if geotiff.js is present
+      normalize: true
     });
 
     // V08-PERF-03: Pre-decode metadata in worker to avoid UI lag
-    const worker = new Worker(new URL('../workers/cog-decoder.worker.ts', import.meta.url), { type: 'module' });
+    const worker = new CogDecoderWorker();
     worker.postMessage({ url: cogUrl });
     worker.onmessage = (e) => {
       if (e.data.error) {
@@ -251,145 +263,195 @@ export function MapComponent({ cogUrl, vizParams, onSelectImage }: MapProps) {
       worker.terminate();
     };
 
-
-    // Debugging: Monitor source state
-    source.on('change', () => {
-      const state = source.getState();
-      if (state === 'error') {
-        console.error('GeoTIFF Load Error for URL:', cogUrl);
-        setIsLoading(false);
-        setErrorMsg(t('failed_load_image'));
-      } else if (state === 'ready') {
-        console.log('GeoTIFF Loaded Successfully:', cogUrl);
-        setIsLoading(false);
-      }
-    });
-
     const layer = new TileLayer({
       source: source,
-      zIndex: 100 // Ensure COG is on top of footprints
+      zIndex: 100
     });
 
     layerRef.current = layer;
     mapInstance.current.addLayer(layer);
 
-    // Zoom to extent - transform from source CRS to map CRS
+    // Zoom to extent
     source.getView().then((viewConfig) => {
       if (!mapInstance.current || !viewConfig.extent) return;
-      
-      // viewConfig contains the extent in the source's native CRS (e.g., UTM)
-      // and the projection info. We need to transform to map's CRS (EPSG:3857)
       const sourceProjection = viewConfig.projection;
       const mapProjection = mapInstance.current.getView().getProjection();
-      
       let extentToFit = viewConfig.extent;
-      
-      // Transform extent if projections differ
       if (sourceProjection && sourceProjection !== mapProjection.getCode()) {
         try {
-          extentToFit = transformExtent(
-            viewConfig.extent,
-            sourceProjection,
-            mapProjection
-          );
-          console.log(`Transformed extent from ${sourceProjection} to ${mapProjection.getCode()}`);
+          extentToFit = transformExtent(viewConfig.extent, sourceProjection, mapProjection);
         } catch (e) {
-          console.warn('Failed to transform extent, using original:', e);
+          console.warn('Failed to transform extent', e);
         }
       }
-      
-      mapInstance.current.getView().fit(extentToFit, { 
-        padding: [50, 50, 50, 50],
-        duration: 500
-      });
-    }).catch(e => {
-       console.error("Failed to get view extent:", e);
-       setIsLoading(false);
+      mapInstance.current.getView().fit(extentToFit, { padding: [50, 50, 50, 50], duration: 500 });
     });
 
   }, [cogUrl]);
 
-  // Handle Debug Layer
+  // Handle Comparison Layer (Swipe)
   useEffect(() => {
-    if (!mapInstance.current) return;
-
-    if (showDebug) {
-      if (!debugLayerRef.current) {
-        debugLayerRef.current = new OLTileLayer({
-          source: new TileDebug(),
-          zIndex: 200 // Topmost
-        });
-        mapInstance.current.addLayer(debugLayerRef.current);
+    if (!mapInstance.current || analysisMode !== 'swipe' || !cogUrlCompare) {
+      if (compareLayerRef.current && mapInstance.current) {
+        mapInstance.current.removeLayer(compareLayerRef.current);
+        compareLayerRef.current = null;
       }
-    } else {
-      if (debugLayerRef.current) {
-        mapInstance.current.removeLayer(debugLayerRef.current);
-        debugLayerRef.current = null;
-      }
+      return;
     }
-  }, [showDebug]);
 
-  // Handle Basemap Changes
+    const source = new GeoTIFF({
+      sources: [{ url: cogUrlCompare }],
+      normalize: true
+    });
+
+    const layer = new TileLayer({
+      source: source,
+      zIndex: 101 // Slightly above main COG
+    });
+
+    compareLayerRef.current = layer;
+    mapInstance.current.addLayer(layer);
+
+  }, [cogUrlCompare, analysisMode]);
+
+  // Handle Swipe Interaction (Visual clipping)
   useEffect(() => {
-    localStorage.setItem('osati_basemap', basemap);
-    
-    if (!baseLayerRef.current) return;
-    
-    let source;
-    switch (basemap) {
-      case 'osm':
-        source = new OSM();
-        break;
-      case 'carto-dark':
-        source = new XYZ({
-          url: 'https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png',
-          attributions: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
-        });
-        break;
-      case 'carto-light':
-        source = new XYZ({
-          url: 'https://a.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png',
-          attributions: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
-        });
-        break;
-      case 'terrain':
-        source = new XYZ({
-          url: 'https://a.tile.opentopomap.org/{z}/{x}/{y}.png',
-          attributions: 'Map data: &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, <a href="http://viewfinderpanoramas.org">SRTM</a> | Map style: &copy; <a href="https://opentopomap.org">OpenTopoMap</a> (<a href="https://creativecommons.org/licenses/by-sa/3.0/">CC-BY-SA</a>)'
-        });
-        break;
-      default:
-        source = new OSM();
+    if (!mapInstance.current || !layerRef.current || analysisMode !== 'swipe' || !compareLayerRef.current) {
+        return;
     }
-    
-    baseLayerRef.current.setSource(source);
-  }, [basemap]);
 
-  // Handle Visualization Updates
+    const layer = layerRef.current;
+    const compareLayer = compareLayerRef.current;
+
+    const onPrerender = (event: any) => {
+        const gl = event.context;
+        gl.enable(gl.SCISSOR_TEST);
+        
+        // OpenLayers WebGL renderer internal canvas
+        const canvas = event.target.getRenderer().getCanvas();
+        const width = canvas.width;
+        const height = canvas.height;
+        
+        // Convert normalized position to pixel
+        const pixelPosition = swipeRef.current * width;
+        
+        // Left side for main layer
+        gl.scissor(0, 0, pixelPosition, height);
+    };
+
+    const onComparePrerender = (event: any) => {
+        const gl = event.context;
+        gl.enable(gl.SCISSOR_TEST);
+        
+        const canvas = event.target.getRenderer().getCanvas();
+        const width = canvas.width;
+        const height = canvas.height;
+        
+        const pixelPosition = swipeRef.current * width;
+        
+        // Right side for comparison layer
+        gl.scissor(pixelPosition, 0, width - pixelPosition, height);
+    };
+
+    const onPostrender = (event: any) => {
+        const gl = event.context;
+        gl.disable(gl.SCISSOR_TEST);
+    };
+
+    layer.on('prerender', onPrerender);
+    layer.on('postrender', onPostrender);
+    compareLayer.on('prerender', onComparePrerender);
+    compareLayer.on('postrender', onPostrender);
+
+    mapInstance.current.render();
+
+    return () => {
+        layer.un('prerender', onPrerender);
+        layer.un('postrender', onPostrender);
+        compareLayer.un('prerender', onComparePrerender);
+        compareLayer.un('postrender', onPostrender);
+    };
+
+  }, [analysisMode, cogUrl, cogUrlCompare]);
+
+  // Handle Visualization / Analysis Style Updates
   useEffect(() => {
     if (!layerRef.current) return;
-    const { bands } = vizParams;
+
+    let style;
+    if (analysisMode === 'ndvi') {
+      // NDVI = (NIR - Red) / (NIR + Red)
+      // Standard 4-band COG (R, G, B, NIR) or (B, G, R, NIR)
+      // If B,G,R,N -> Red=3, NIR=4
+      style = {
+        color: [
+          'interpolate',
+          ['linear'],
+          ['/', 
+            ['-', ['band', 4], ['band', 3]], 
+            ['+', ['band', 4], ['band', 3]]
+          ],
+          -1, [0, 0, 255, 1],    // Blue
+          0, [0, 255, 255, 1],   // Cyan
+          0.3, [255, 255, 0, 1], // Yellow
+          1, [0, 255, 0, 1]      // Green
+        ]
+      };
+    } else {
+      const { bands } = vizParams;
+      style = {
+        color: [
+          'case',
+          ['>', ['+', ['band', bands[0]], ['band', bands[1]], ['band', bands[2]]], 0],
+          ['array', ['band', bands[0]], ['band', bands[1]], ['band', bands[2]], 1],
+          ['array', 0, 0, 0, 0]
+        ],
+      };
+    }
     
-    // normalize: true 사용 시, OpenLayers가 자동으로 0-1 범위로 정규화함
-    // alpha 채널: 모든 밴드가 0이면 투명 처리 (nodata 영역)
-    const style = {
-      color: [
-        'case',
-        // 조건: 모든 밴드의 합이 0보다 큼 (유효 데이터)
-        ['>', ['+', ['band', bands[0]], ['band', bands[1]], ['band', bands[2]]], 0],
-        // true일 때: RGB 표시
-        ['array', ['band', bands[0]], ['band', bands[1]], ['band', bands[2]], 1],
-        // false일 때: 투명
-        ['array', 0, 0, 0, 0]
-      ],
-    };
     layerRef.current.setStyle(style);
-  }, [vizParams, cogUrl]);
+  }, [vizParams, cogUrl, analysisMode]);
+
 
   return (
     <div className="relative w-full h-full">
       <div ref={mapRef} style={{ width: '100%', height: '100%' }} />
+      
+      {/* Swipe Control Overlay */}
+      {analysisMode === 'swipe' && cogUrlCompare && (
+        <div 
+          className="absolute inset-0 pointer-events-none z-40"
+          onMouseMove={(e) => {
+            if (e.buttons === 1) {
+              const rect = e.currentTarget.getBoundingClientRect();
+              const pos = (e.clientX - rect.left) / rect.width;
+              setSwipePosition(pos);
+              mapInstance.current?.render();
+            }
+          }}
+        >
+            <div 
+                className="absolute top-0 bottom-0 w-1 bg-white shadow-[0_0_10px_rgba(0,0,0,0.5)] cursor-col-resize pointer-events-auto flex items-center justify-center group"
+                style={{ left: `${swipePosition * 100}%` }}
+                onMouseDown={(e) => e.stopPropagation()}
+            >
+                <div className="w-8 h-8 rounded-full bg-white border-2 border-blue-500 flex items-center justify-center shadow-lg transform -translate-x-0">
+                    <div className="flex gap-1">
+                        <div className="w-0.5 h-3 bg-blue-500 rounded-full" />
+                        <div className="w-0.5 h-3 bg-blue-500 rounded-full" />
+                    </div>
+                </div>
+                
+                {/* Tooltip */}
+                <div className="absolute top-1/2 -translate-y-1/2 left-10 bg-black/80 px-2 py-1 rounded text-[10px] text-white opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">
+                    Drag to Compare
+                </div>
+            </div>
+        </div>
+      )}
+
       <div className="absolute top-4 right-4 z-50 flex gap-2">
+
         <BasemapSelector currentBasemap={basemap} onBasemapChange={setBasemap} />
         <div className="bg-black/50 p-2 rounded backdrop-blur-sm border border-white/20">
           <button

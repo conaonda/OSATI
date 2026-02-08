@@ -123,7 +123,14 @@ const resources = {
       "focus_search": "Focus Search",
       "open_help": "Open Shortcuts Help",
       "keyboard_shortcuts": "Keyboard Shortcuts",
-      "press_to_open": "Press to open help"
+      "press_to_open": "Press to open help",
+      "dark_mode": "Dark Mode",
+      "light_mode": "Light Mode",
+      "analysis": "Analysis",
+      "swipe": "Swipe Comparison",
+      "ndvi": "NDVI Analysis",
+      "compare_image": "Compare Image",
+      "select_mode": "Select Mode"
     }
   },
   ko: {
@@ -246,7 +253,14 @@ const resources = {
       "focus_search": "검색창 포커스",
       "open_help": "단축키 도움말 열기",
       "keyboard_shortcuts": "키보드 단축키",
-      "press_to_open": "도움말을 보려면 누르세요"
+      "press_to_open": "도움말을 보려면 누르세요",
+      "dark_mode": "다크 모드",
+      "light_mode": "라이트 모드",
+      "analysis": "분석",
+      "swipe": "스와이프 비교",
+      "ndvi": "NDVI 식생 분석",
+      "compare_image": "비교 영상",
+      "select_mode": "모드 선택"
     }
   }
 

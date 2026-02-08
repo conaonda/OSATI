@@ -3,6 +3,7 @@ import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Sidebar } from './components/Sidebar';
 import { MapComponent } from './components/MapComponent';
+import { ThemeProvider } from './context/ThemeContext';
 import { AuthProvider } from './context/AuthContext';
 import { ShortcutProvider, useShortcuts } from './context/ShortcutContext';
 import { KeyboardShortcutsHelp } from './components/KeyboardShortcutsHelp';
@@ -19,22 +20,31 @@ function Home() {
     bands: [1, 2, 3] 
   });
 
+  // Analysis States
+  const [analysisMode, setAnalysisMode] = useState<'none' | 'ndvi' | 'swipe'>('none');
+  const [cogUrlCompare, setCogUrlCompare] = useState<string | null>(null);
+
   return (
-    <div style={{ display: 'flex', width: '100vw', height: '100vh', background: '#000' }}>
+    <div className="flex w-screen h-screen bg-white dark:bg-black transition-colors duration-300">
       <Sidebar 
         vizParams={vizParams} 
         setVizParams={setVizParams} 
-        onSelectImage={setCogUrl} 
+        onSelectImage={setCogUrl}
+        analysisMode={analysisMode}
+        setAnalysisMode={setAnalysisMode}
+        cogUrlCompare={cogUrlCompare}
+        setCogUrlCompare={setCogUrlCompare}
       />
-      <div style={{ flex: 1, position: 'relative' }}>
+      <div className="flex-1 relative">
         <MapComponent 
           cogUrl={cogUrl} 
           vizParams={vizParams}
           onSelectImage={setCogUrl}
+          analysisMode={analysisMode}
+          cogUrlCompare={cogUrlCompare}
         />
         {!cogUrl && (
-          <div style={{ position: 'absolute', top: '20px', left: '50%', transform: 'translateX(-50%)', 
-            background: 'rgba(0,0,0,0.7)', padding: '10px 20px', borderRadius: '20px', color: '#fff', pointerEvents: 'none', zIndex: 10 }}>
+          <div className="absolute top-5 left-1/2 -translate-x-1/2 bg-black/70 px-4 py-2 rounded-full text-white pointer-events-none z-10">
             {t('select_image_hint')}
           </div>
         )}
@@ -44,7 +54,6 @@ function Home() {
 }
 
 function AppContent() {
-  const { t } = useTranslation();
   const [isHelpOpen, setIsHelpOpen] = useState(false);
 
   const shortcuts = useMemo(() => [
@@ -81,11 +90,13 @@ function AppContent() {
 
 function App() {
   return (
-    <AuthProvider>
-      <ShortcutProvider>
-        <AppContent />
-      </ShortcutProvider>
-    </AuthProvider>
+    <ThemeProvider defaultTheme="dark" storageKey="vite-ui-theme">
+      <AuthProvider>
+        <ShortcutProvider>
+          <AppContent />
+        </ShortcutProvider>
+      </AuthProvider>
+    </ThemeProvider>
   );
 }
 

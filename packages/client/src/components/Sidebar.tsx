@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Layers, Image as ImageIcon, Plus, RefreshCw, LogIn, LogOut, FolderHeart, LayoutDashboard, Download } from 'lucide-react';
+import { Layers, Image as ImageIcon, Plus, RefreshCw, LogIn, LogOut, FolderHeart, LayoutDashboard, Download, Sun, Moon, Activity } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useVirtualizer } from '@tanstack/react-virtual';
@@ -11,23 +12,37 @@ import { DownloadHistory } from './DownloadHistory';
 import { SearchFilters, FilterState } from './SearchFilters';
 import { ImageDetailModal } from './ImageDetailModal';
 import { ImageThumbnail } from './ImageThumbnail';
+import { AnalysisTools, AnalysisMode } from './AnalysisTools';
 import { Image } from '../types/image';
 
 interface SidebarProps {
   vizParams: { min: number; max: number; bands: number[] };
   setVizParams: (params: any) => void;
   onSelectImage: (url: string) => void;
+  analysisMode: AnalysisMode;
+  setAnalysisMode: (mode: AnalysisMode) => void;
+  cogUrlCompare: string | null;
+  setCogUrlCompare: (url: string | null) => void;
 }
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
-export function Sidebar({ vizParams, setVizParams, onSelectImage }: SidebarProps) {
+export function Sidebar({ 
+  vizParams, 
+  setVizParams, 
+  onSelectImage,
+  analysisMode,
+  setAnalysisMode,
+  cogUrlCompare,
+  setCogUrlCompare
+}: SidebarProps) {
   const { t } = useTranslation();
-  const [activeTab, setActiveTab] = useState<'layers' | 'library' | 'collections' | 'downloads'>('library');
+  const [activeTab, setActiveTab] = useState<'layers' | 'library' | 'collections' | 'downloads' | 'analysis'>('library');
   const [images, setImages] = useState<Image[]>([]);
   const [newUrl, setNewUrl] = useState('');
   const [loading, setLoading] = useState(false);
   const { user, logout } = useAuth();
+  const { theme, setTheme } = useTheme();
   const navigate = useNavigate();
   const [filters, setFilters] = useState<FilterState>({});
   
@@ -94,9 +109,9 @@ export function Sidebar({ vizParams, setVizParams, onSelectImage }: SidebarProps
   };
 
   return (
-    <div className="w-80 bg-[#1a1a1a] border-r border-[#333] flex flex-col text-white h-full overflow-hidden">
+    <div className="w-80 bg-white dark:bg-[#1a1a1a] border-r border-gray-200 dark:border-[#333] flex flex-col text-gray-900 dark:text-white h-full overflow-hidden">
       {/* Top Header Section */}
-      <div className="p-4 border-b border-[#333] flex flex-col gap-3">
+      <div className="p-4 border-b border-gray-200 dark:border-[#333] flex flex-col gap-3">
         <button 
           onClick={() => navigate('/dashboard')}
           className="w-full py-2 bg-blue-600 hover:bg-blue-500 text-white rounded flex items-center justify-center gap-2 transition-colors font-medium text-sm"
@@ -104,34 +119,41 @@ export function Sidebar({ vizParams, setVizParams, onSelectImage }: SidebarProps
           <LayoutDashboard size={16} /> {t('dashboard')}
         </button>
 
-        <div className="flex bg-[#222] rounded overflow-hidden border border-[#333]">
+        <div className="flex bg-gray-100 dark:bg-[#222] rounded overflow-hidden border border-gray-200 dark:border-[#333]">
           <button 
             onClick={() => setActiveTab('library')}
-            className={`flex-1 p-3 flex items-center justify-center gap-2 hover:bg-[#333] transition-colors ${activeTab === 'library' ? 'bg-[#333] text-blue-400' : 'text-gray-400'}`}
+            className={`flex-1 p-3 flex items-center justify-center gap-2 hover:bg-gray-200 dark:hover:bg-[#333] transition-colors ${activeTab === 'library' ? 'bg-gray-200 dark:bg-[#333] text-blue-600 dark:text-blue-400' : 'text-gray-500 dark:text-gray-400'}`}
             title={t('library')}
           >
             <ImageIcon size={18} />
           </button>
           <button 
             onClick={() => setActiveTab('collections')}
-            className={`flex-1 p-3 flex items-center justify-center gap-2 hover:bg-[#333] transition-colors ${activeTab === 'collections' ? 'bg-[#333] text-pink-400' : 'text-gray-400'}`}
+            className={`flex-1 p-3 flex items-center justify-center gap-2 hover:bg-gray-200 dark:hover:bg-[#333] transition-colors ${activeTab === 'collections' ? 'bg-gray-200 dark:bg-[#333] text-pink-600 dark:text-pink-400' : 'text-gray-500 dark:text-gray-400'}`}
             title={t('my_collections')}
           >
             <FolderHeart size={18} />
           </button>
           <button 
             onClick={() => setActiveTab('downloads')}
-            className={`flex-1 p-3 flex items-center justify-center gap-2 hover:bg-[#333] transition-colors ${activeTab === 'downloads' ? 'bg-[#333] text-green-400' : 'text-gray-400'}`}
+            className={`flex-1 p-3 flex items-center justify-center gap-2 hover:bg-gray-200 dark:hover:bg-[#333] transition-colors ${activeTab === 'downloads' ? 'bg-gray-200 dark:bg-[#333] text-green-600 dark:text-green-400' : 'text-gray-500 dark:text-gray-400'}`}
             title={t('download')}
           >
             <Download size={18} />
           </button>
           <button 
             onClick={() => setActiveTab('layers')}
-            className={`flex-1 p-3 flex items-center justify-center gap-2 hover:bg-[#333] transition-colors ${activeTab === 'layers' ? 'bg-[#333] text-orange-400' : 'text-gray-400'}`}
+            className={`flex-1 p-3 flex items-center justify-center gap-2 hover:bg-gray-200 dark:hover:bg-[#333] transition-colors ${activeTab === 'layers' ? 'bg-gray-200 dark:bg-[#333] text-orange-600 dark:text-orange-400' : 'text-gray-500 dark:text-gray-400'}`}
             title={t('visualize')}
           >
             <Layers size={18} />
+          </button>
+          <button 
+            onClick={() => setActiveTab('analysis')}
+            className={`flex-1 p-3 flex items-center justify-center gap-2 hover:bg-gray-200 dark:hover:bg-[#333] transition-colors ${activeTab === 'analysis' ? 'bg-gray-200 dark:bg-[#333] text-red-600 dark:text-red-400' : 'text-gray-500 dark:text-gray-400'}`}
+            title={t('analysis')}
+          >
+            <Activity size={18} />
           </button>
         </div>
       </div>
@@ -139,12 +161,19 @@ export function Sidebar({ vizParams, setVizParams, onSelectImage }: SidebarProps
       {/* Main Content Area */}
       <div 
         ref={parentRef} 
-        className="flex-1 overflow-y-auto p-4 custom-scrollbar"
+        className="flex-1 overflow-y-auto p-4 custom-scrollbar bg-white dark:bg-[#1a1a1a]"
       >
         {activeTab === 'collections' ? (
           <Collections />
         ) : activeTab === 'downloads' ? (
           <DownloadHistory onSelectImage={onSelectImage} />
+        ) : activeTab === 'analysis' ? (
+          <AnalysisTools 
+            mode={analysisMode} 
+            setMode={setAnalysisMode} 
+            comparisonUrl={cogUrlCompare || ''} 
+            setComparisonUrl={setCogUrlCompare} 
+          />
         ) : activeTab === 'library' ? (
           <div className="flex flex-col gap-4">
             <SearchFilters onSearch={setFilters} />
@@ -155,7 +184,7 @@ export function Sidebar({ vizParams, setVizParams, onSelectImage }: SidebarProps
                 placeholder={t('paste_cog_url')} 
                 value={newUrl}
                 onChange={(e) => setNewUrl(e.target.value)}
-                className="flex-1 p-2 rounded bg-[#222] border border-[#333] text-white text-xs focus:border-blue-500 outline-none"
+                className="flex-1 p-2 rounded bg-gray-100 dark:bg-[#222] border border-gray-200 dark:border-[#333] text-gray-900 dark:text-white text-xs focus:border-blue-500 outline-none"
               />
               <button 
                 onClick={handleAddImage}
@@ -165,9 +194,9 @@ export function Sidebar({ vizParams, setVizParams, onSelectImage }: SidebarProps
               </button>
             </div>
             
-            <div className="flex justify-between items-center text-gray-500">
+            <div className="flex justify-between items-center text-gray-500 dark:text-gray-400">
               <h3 className="text-xs font-bold uppercase tracking-wider">{t('recent_images')}</h3>
-              <button onClick={fetchImages} className="hover:text-white transition-colors">
+              <button onClick={fetchImages} className="hover:text-gray-900 dark:hover:text-white transition-colors">
                 <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
               </button>
             </div>
@@ -175,14 +204,14 @@ export function Sidebar({ vizParams, setVizParams, onSelectImage }: SidebarProps
             <div className="space-y-2">
               {loading ? (
                 Array.from({ length: 8 }).map((_, i) => (
-                  <div key={i} className="flex bg-[#2a2a2a] rounded-md border border-[#333] overflow-hidden mb-2">
+                  <div key={i} className="flex bg-white dark:bg-[#2a2a2a] rounded-md border border-gray-200 dark:border-[#333] overflow-hidden mb-2 shadow-sm dark:shadow-none">
                     <div className="w-20 h-20 flex-shrink-0">
-                      <Skeleton width="100%" height="100%" baseColor="#333" highlightColor="#444" borderRadius={0} />
+                      <Skeleton width="100%" height="100%" baseColor={theme === 'dark' ? "#333" : "#e5e7eb"} highlightColor={theme === 'dark' ? "#444" : "#f3f4f6"} borderRadius={0} />
                     </div>
                     <div className="flex-1 p-2 flex flex-col justify-center gap-1">
-                      <Skeleton width="80%" height={14} baseColor="#333" highlightColor="#444" />
-                      <Skeleton width="60%" height={10} baseColor="#333" highlightColor="#444" />
-                      <Skeleton width="40%" height={8} baseColor="#333" highlightColor="#444" />
+                      <Skeleton width="80%" height={14} baseColor={theme === 'dark' ? "#333" : "#e5e7eb"} highlightColor={theme === 'dark' ? "#444" : "#f3f4f6"} />
+                      <Skeleton width="60%" height={10} baseColor={theme === 'dark' ? "#333" : "#e5e7eb"} highlightColor={theme === 'dark' ? "#444" : "#f3f4f6"} />
+                      <Skeleton width="40%" height={8} baseColor={theme === 'dark' ? "#333" : "#e5e7eb"} highlightColor={theme === 'dark' ? "#444" : "#f3f4f6"} />
                     </div>
                   </div>
                 ))
@@ -213,7 +242,7 @@ export function Sidebar({ vizParams, setVizParams, onSelectImage }: SidebarProps
                         className="pb-2"
                       >
                         <div 
-                          className="group relative flex bg-[#2a2a2a] rounded-md border border-[#333] overflow-hidden hover:border-[#444] transition-all cursor-pointer"
+                          className="group relative flex bg-white dark:bg-[#2a2a2a] rounded-md border border-gray-200 dark:border-[#333] overflow-hidden hover:border-blue-400 dark:hover:border-[#444] transition-all cursor-pointer shadow-sm dark:shadow-none"
                           onClick={() => onSelectImage(img.url)}
                         >
                           <div className="w-20 h-20 flex-shrink-0 relative">
@@ -226,11 +255,11 @@ export function Sidebar({ vizParams, setVizParams, onSelectImage }: SidebarProps
                           </div>
 
                           <div className="flex-1 p-2 min-w-0">
-                            <div className="text-xs font-bold truncate text-white mb-1">{img.title || t('untitled')}</div>
+                            <div className="text-xs font-bold truncate text-gray-900 dark:text-white mb-1">{img.title || t('untitled')}</div>
                             <div className="text-[10px] text-gray-500 truncate mb-1">
                               {typeof img.metadata === 'string' ? JSON.parse(img.metadata).sourceName || img.url : (img.metadata as any).sourceName || img.url}
                             </div>
-                            <div className="text-[9px] text-gray-600 uppercase">
+                            <div className="text-[9px] text-gray-500 dark:text-gray-600 uppercase">
                               {new Date(img.created_at).toLocaleDateString()}
                             </div>
                           </div>
@@ -292,16 +321,27 @@ export function Sidebar({ vizParams, setVizParams, onSelectImage }: SidebarProps
       </div>
 
       {/* User / Logout Section */}
-      <div className="p-4 border-t border-[#333] bg-[#1a1a1a]">
+      <div className="p-4 border-t border-gray-200 dark:border-[#333] bg-gray-50 dark:bg-[#1a1a1a]">
+        <div className="flex items-center justify-between mb-4">
+          <div className="text-[10px] text-gray-500 uppercase font-bold tracking-tight">{t('theme')}</div>
+          <button 
+            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+            className="p-2 rounded-md hover:bg-gray-200 dark:hover:bg-[#222] transition-all text-gray-600 dark:text-gray-400"
+            title={theme === 'dark' ? t('light_mode') : t('dark_mode')}
+          >
+            {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+          </button>
+        </div>
+
         {user ? (
           <div className="flex items-center justify-between">
             <div className="min-w-0">
               <div className="text-[10px] text-gray-500 uppercase font-bold tracking-tight">{t('welcome')}</div>
-              <div className="text-xs font-bold text-white truncate">{user.name} ({user.country})</div>
+              <div className="text-xs font-bold text-gray-900 dark:text-white truncate">{user.name} ({user.country})</div>
             </div>
             <button 
               onClick={logout} 
-              className="p-2 text-gray-500 hover:text-red-400 hover:bg-[#222] rounded transition-all" 
+              className="p-2 text-gray-500 hover:text-red-500 hover:bg-red-50 dark:hover:bg-[#222] rounded transition-all" 
               title={t('logout')}
             >
               <LogOut size={18} />

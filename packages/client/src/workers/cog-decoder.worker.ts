@@ -15,11 +15,11 @@ self.onmessage = async (e) => {
       interleave: true
     });
 
-    self.postMessage({ 
+    (self as any).postMessage({ 
       rasters: rasters, 
       width: image.getWidth(), 
       height: image.getHeight() 
-    }, [rasters.buffer] as any);
+    }, [(rasters as any).buffer]);
   } catch (error: any) {
     self.postMessage({ error: error.message });
   }

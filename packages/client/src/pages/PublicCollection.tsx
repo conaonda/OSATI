@@ -23,7 +23,7 @@ export function PublicCollection() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   
-  // const [filters, setFilters] = useState<FilterState>({});
+  const [, setFilters] = useState<FilterState>({});
 
   
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
