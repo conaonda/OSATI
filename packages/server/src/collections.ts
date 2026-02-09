@@ -1,21 +1,23 @@
 import { Elysia, t } from 'elysia';
 import { jwt } from '@elysiajs/jwt';
 import { DB } from './db';
+import { apiKeyAuth } from './middleware/apiKey';
 
-// Helper to check auth
-const checkAuth = async (jwt: any, headers: any, set: any) => {
+// Helper to check auth (Unified JWT + API Key)
+const checkAuth = async (context: any) => {
+  const { jwt, headers, query, user } = context;
+  
+  if (user) return user;
+
   const authHeader = headers['authorization'];
   if (!authHeader?.startsWith('Bearer ')) {
-    set.status = 401;
+    if (query?.token) {
+        return await jwt.verify(query.token);
+    }
     return null;
   }
   const token = authHeader.slice(7);
-  const payload = await jwt.verify(token);
-  if (!payload) {
-    set.status = 401;
-    return null;
-  }
-  return payload;
+  return await jwt.verify(token);
 };
 
 export const collections = new Elysia({ prefix: '/collections' })
@@ -23,19 +25,30 @@ export const collections = new Elysia({ prefix: '/collections' })
     name: 'jwt',
     secret: process.env.JWT_SECRET || 'dev_secret_do_not_use_in_prod'
   }))
-  .get('/', async ({ jwt, headers, set }) => {
-    const user = await checkAuth(jwt, headers, set);
-    if (!user) return { error: 'Unauthorized' };
+  .use(apiKeyAuth)
+  .get('/', async (context) => {
+    const { set } = context;
+    const user = await checkAuth(context);
+    if (!user) {
+        set.status = 401;
+        return { error: 'Unauthorized' };
+    }
 
     return DB.query(`
       SELECT * FROM collections 
       WHERE user_id = $userId 
       ORDER BY created_at DESC
     `).all({ $userId: user.id });
+  }, {
+    detail: { description: "Get current user's collections" }
   })
-  .post('/', async ({ body, jwt, headers, set }) => {
-    const user = await checkAuth(jwt, headers, set);
-    if (!user) return { error: 'Unauthorized' };
+  .post('/', async (context) => {
+    const { body, set } = context;
+    const user = await checkAuth(context);
+    if (!user) {
+        set.status = 401;
+        return { error: 'Unauthorized' };
+    }
     const { name, is_public } = body;
 
     try {
@@ -50,23 +63,35 @@ export const collections = new Elysia({ prefix: '/collections' })
     }
   }, {
     body: t.Object({
-      name: t.String(),
-      is_public: t.Optional(t.Boolean())
-    })
+      name: t.String({ description: 'Collection name' }),
+      is_public: t.Optional(t.Boolean({ description: 'Whether the collection is public' }))
+    }),
+    detail: { description: 'Create a new collection' }
   })
-  .delete('/:id', async ({ params, jwt, headers, set }) => {
-    const user = await checkAuth(jwt, headers, set);
-    if (!user) return { error: 'Unauthorized' };
+  .delete('/:id', async (context) => {
+    const { params, set } = context;
+    const user = await checkAuth(context);
+    if (!user) {
+        set.status = 401;
+        return { error: 'Unauthorized' };
+    }
     const { id } = params;
 
     DB.query(`DELETE FROM collections WHERE id = $id AND user_id = $userId`)
       .run({ $id: id, $userId: user.id });
     
     return { success: true };
+  }, {
+    params: t.Object({ id: t.Numeric({ description: 'Collection ID' }) }),
+    detail: { description: 'Delete a collection' }
   })
-  .patch('/:id', async ({ params, body, jwt, headers, set }) => {
-    const user = await checkAuth(jwt, headers, set);
-    if (!user) return { error: 'Unauthorized' };
+  .patch('/:id', async (context) => {
+    const { params, body, set } = context;
+    const user = await checkAuth(context);
+    if (!user) {
+        set.status = 401;
+        return { error: 'Unauthorized' };
+    }
     const { id } = params;
     const { is_public, name } = body;
 
@@ -104,11 +129,14 @@ export const collections = new Elysia({ prefix: '/collections' })
     }
   }, {
     body: t.Object({
-      is_public: t.Optional(t.Boolean()),
-      name: t.Optional(t.String())
-    })
+      is_public: t.Optional(t.Boolean({ description: 'Update public visibility' })),
+      name: t.Optional(t.String({ description: 'Update collection name' }))
+    }),
+    params: t.Object({ id: t.Numeric({ description: 'Collection ID' }) }),
+    detail: { description: 'Update collection details' }
   })
-  .get('/:id', async ({ params, jwt, headers, set }) => {
+  .get('/:id', async (context) => {
+    const { params, set } = context;
     const { id } = params;
     const collection = DB.query('SELECT * FROM collections WHERE id = $id').get({ $id: id }) as any;
 
@@ -122,7 +150,7 @@ export const collections = new Elysia({ prefix: '/collections' })
     if (collection.is_public) {
       isAuthorized = true;
     } else {
-      const user = await checkAuth(jwt, headers, set);
+      const user = await checkAuth(context);
       if (user && user.id === collection.user_id) {
         isAuthorized = true;
       }
@@ -134,10 +162,17 @@ export const collections = new Elysia({ prefix: '/collections' })
     }
 
     return collection;
+  }, {
+    params: t.Object({ id: t.Numeric({ description: 'Collection ID' }) }),
+    detail: { description: 'Get a single collection by ID' }
   })
-  .post('/:id/items', async ({ params, body, jwt, headers, set }) => {
-    const user = await checkAuth(jwt, headers, set);
-    if (!user) return { error: 'Unauthorized' };
+  .post('/:id/items', async (context) => {
+    const { params, body, set } = context;
+    const user = await checkAuth(context);
+    if (!user) {
+        set.status = 401;
+        return { error: 'Unauthorized' };
+    }
     const { id } = params;
     const { image_id } = body;
 
@@ -160,10 +195,13 @@ export const collections = new Elysia({ prefix: '/collections' })
     }
   }, {
     body: t.Object({
-      image_id: t.Numeric()
-    })
+      image_id: t.Numeric({ description: 'ID of the image to add' })
+    }),
+    params: t.Object({ id: t.Numeric({ description: 'Collection ID' }) }),
+    detail: { description: 'Add an image to a collection' }
   })
-  .get('/:id/items', async ({ params, jwt, headers, set, query }) => {
+  .get('/:id/items', async (context) => {
+    const { params, set, query } = context;
     const { id } = params;
     const { q, source, max_cloud_cover, start_date, end_date } = query as any;
 
@@ -179,7 +217,7 @@ export const collections = new Elysia({ prefix: '/collections' })
     if (collection.is_public) {
       isAuthorized = true;
     } else {
-      const user = await checkAuth(jwt, headers, set);
+      const user = await checkAuth(context);
       if (user && user.id === collection.user_id) {
         isAuthorized = true;
       }
@@ -230,9 +268,20 @@ export const collections = new Elysia({ prefix: '/collections' })
     }
 
     return DB.query(sql).all(paramsObj);
+  }, {
+    params: t.Object({ id: t.Numeric({ description: 'Collection ID' }) }),
+    query: t.Object({
+        q: t.Optional(t.String({ description: 'Search term for image title' })),
+        source: t.Optional(t.String({ description: 'Comma-separated source IDs' })),
+        max_cloud_cover: t.Optional(t.Numeric({ description: 'Maximum cloud cover percentage' })),
+        start_date: t.Optional(t.String({ description: 'Start date (ISO 8601)' })),
+        end_date: t.Optional(t.String({ description: 'End date (ISO 8601)' }))
+    }),
+    detail: { description: 'Get all images within a collection with filtering' }
   })
   // GET /collections/:id/export - 컬렉션 일괄 내보내기 (GeoJSON/CSV)
-  .get('/:id/export', async ({ params, jwt, headers, set, query }) => {
+  .get('/:id/export', async (context) => {
+    const { params, set, query } = context;
     const { id } = params;
     const format = (query as any).format || 'geojson';
 
@@ -248,7 +297,7 @@ export const collections = new Elysia({ prefix: '/collections' })
     if (collection.is_public) {
       isAuthorized = true;
     } else {
-      const user = await checkAuth(jwt, headers, set);
+      const user = await checkAuth(context);
       if (user && user.id === collection.user_id) {
         isAuthorized = true;
       }
@@ -339,4 +388,8 @@ export const collections = new Elysia({ prefix: '/collections' })
       set.headers['Content-Disposition'] = `attachment; filename="collection_${id}.geojson"`;
       return geojson;
     }
+  }, {
+    params: t.Object({ id: t.Numeric({ description: 'Collection ID' }) }),
+    query: t.Object({ format: t.Optional(t.String({ description: 'Output format: geojson or csv' })) }),
+    detail: { description: 'Export all images in a collection' }
   });

@@ -1,6 +1,7 @@
 import { Elysia } from 'elysia';
 import { cors } from '@elysiajs/cors';
 import { swagger } from '@elysiajs/swagger';
+import { rateLimit } from 'elysia-rate-limit';
 import { initDB } from './db';
 import { images } from './images';
 import { auth } from './auth';
@@ -14,7 +15,37 @@ initDB();
 
 export const app = new Elysia()
   .use(cors())
-  .use(swagger())
+  .use(rateLimit({
+    max: 100,
+    duration: 60000, // 1 minute
+    generator: (req, server) => {
+        // Use X-API-KEY or IP
+        return req.headers.get('x-api-key') || server?.requestIP(req)?.address || 'unknown';
+    }
+  }))
+  .use(swagger({
+    documentation: {
+      info: {
+        title: 'OSATI API Documentation',
+        version: '0.11.0-dev',
+        description: 'Open Satellite Imagery (OSATI) Public API'
+      },
+      components: {
+        securitySchemes: {
+          ApiKeyAuth: {
+            type: 'apiKey',
+            name: 'X-API-KEY',
+            in: 'header'
+          },
+          JwtAuth: {
+            type: 'http',
+            scheme: 'bearer',
+            bearerFormat: 'JWT'
+          }
+        }
+      }
+    }
+  }))
   .use(auth)
   .use(apiKeys)
   .use(collections)

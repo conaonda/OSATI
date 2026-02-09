@@ -32,9 +32,13 @@ export const apiKeys = new Elysia({ prefix: '/api-keys' })
     name: 'jwt',
     secret: process.env.JWT_SECRET || 'dev_secret_do_not_use_in_prod'
   }))
-  .get('/', async ({ jwt, headers, set }) => {
-    const user = await checkAuth(jwt, headers, set);
-    if (!user) return { error: 'Unauthorized' };
+  .get('/', async (context) => {
+    const { set } = context;
+    const user = await checkAuth(context);
+    if (!user) {
+        set.status = 401;
+        return { error: 'Unauthorized' };
+    }
 
     return DB.query(`
       SELECT id, name, prefix, status, created_at, last_used_at 
@@ -42,10 +46,16 @@ export const apiKeys = new Elysia({ prefix: '/api-keys' })
       WHERE user_id = $userId 
       ORDER BY created_at DESC
     `).all({ $userId: user.id });
+  }, {
+    detail: { description: "List all API keys for the current user" }
   })
-  .post('/', async ({ body, jwt, headers, set }) => {
-    const user = await checkAuth(jwt, headers, set);
-    if (!user) return { error: 'Unauthorized' };
+  .post('/', async (context) => {
+    const { body, set } = context;
+    const user = await checkAuth(context);
+    if (!user) {
+        set.status = 401;
+        return { error: 'Unauthorized' };
+    }
     
     const { name } = body;
     const { key, prefix, secret } = generateApiKey();
@@ -70,26 +80,41 @@ export const apiKeys = new Elysia({ prefix: '/api-keys' })
     }
   }, {
     body: t.Object({
-      name: t.Optional(t.String())
-    })
+      name: t.Optional(t.String({ description: 'A friendly name for the API key' }))
+    }),
+    detail: { description: 'Create a new API key' }
   })
-  .delete('/:id', async ({ params, jwt, headers, set }) => {
-    const user = await checkAuth(jwt, headers, set);
-    if (!user) return { error: 'Unauthorized' };
+  .delete('/:id', async (context) => {
+    const { params, set } = context;
+    const user = await checkAuth(context);
+    if (!user) {
+        set.status = 401;
+        return { error: 'Unauthorized' };
+    }
     const { id } = params;
 
     DB.query(`DELETE FROM api_keys WHERE id = $id AND user_id = $userId`)
       .run({ $id: id, $userId: user.id });
     
     return { success: true };
+  }, {
+    params: t.Object({ id: t.Numeric({ description: 'The ID of the API key to delete' }) }),
+    detail: { description: 'Permanently delete an API key' }
   })
-  .post('/:id/revoke', async ({ params, jwt, headers, set }) => {
-    const user = await checkAuth(jwt, headers, set);
-    if (!user) return { error: 'Unauthorized' };
+  .post('/:id/revoke', async (context) => {
+    const { params, set } = context;
+    const user = await checkAuth(context);
+    if (!user) {
+        set.status = 401;
+        return { error: 'Unauthorized' };
+    }
     const { id } = params;
 
     DB.query(`UPDATE api_keys SET status = 'revoked' WHERE id = $id AND user_id = $userId`)
       .run({ $id: id, $userId: user.id });
     
     return { success: true };
+  }, {
+    params: t.Object({ id: t.Numeric({ description: 'The ID of the API key to revoke' }) }),
+    detail: { description: 'Revoke an API key without deleting it' }
   });
