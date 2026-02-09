@@ -30,9 +30,22 @@ function Home() {
   const [, setAnnotationRefreshKey] = useState(0);
   const refreshAnnotations = useCallback(() => setAnnotationRefreshKey(prev => prev + 1), []);
 
+  // AOI (Area of Interest) bbox 상태: 지도에서 그린 영역
+  const [aoiBbox, setAoiBbox] = useState<string | undefined>(undefined);
+
   const handleSelectImage = useCallback((url: string, id?: number) => {
     setCogUrl(url);
     setActiveImageId(id);
+  }, []);
+
+  // AOI 설정 콜백: geometry를 bbox 문자열로 변환
+  const handleAoiDrawn = useCallback((bbox: string) => {
+    setAoiBbox(bbox);
+  }, []);
+
+  // AOI 초기화
+  const handleClearAoi = useCallback(() => {
+    setAoiBbox(undefined);
   }, []);
 
   return (
@@ -49,6 +62,8 @@ function Home() {
         cogUrlCompare={cogUrlCompare}
         setCogUrlCompare={setCogUrlCompare}
         onRefreshAnnotations={refreshAnnotations}
+        aoiBbox={aoiBbox}
+        onClearAoi={handleClearAoi}
       />
       <div className="flex-1 relative">
         <MapComponent 
@@ -59,6 +74,7 @@ function Home() {
           analysisMode={analysisMode}
           cogUrlCompare={cogUrlCompare}
           onRefreshAnnotations={refreshAnnotations}
+          onAoiDrawn={handleAoiDrawn}
         />
         {!cogUrl && (
           <div className="absolute top-5 left-1/2 -translate-x-1/2 bg-black/70 px-4 py-2 rounded-full text-white pointer-events-none z-10">

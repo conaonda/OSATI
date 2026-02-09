@@ -29,6 +29,8 @@ interface SidebarProps {
   setCogUrlCompare: (url: string | null) => void;
   onRefreshAnnotations: () => void;
   activeImageId?: number;
+  aoiBbox?: string; // 지도에서 그린 AOI bbox
+  onClearAoi?: () => void; // AOI 초기화 콜백
 }
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
@@ -44,7 +46,9 @@ export function Sidebar({
   cogUrlCompare,
   setCogUrlCompare,
   onRefreshAnnotations,
-  activeImageId
+  activeImageId,
+  aoiBbox,
+  onClearAoi
 }: SidebarProps) {
 
   const { t } = useTranslation();
@@ -89,6 +93,7 @@ export function Sidebar({
       }
       if (filters.sortBy) queryParams.append('sort_by', filters.sortBy);
       if (filters.sortOrder) queryParams.append('sort_order', filters.sortOrder);
+      if (filters.bbox) queryParams.append('bbox', filters.bbox);
 
       const res = await fetch(`${API_URL}/images?${queryParams.toString()}`);
       const data = await res.json();
@@ -205,7 +210,7 @@ export function Sidebar({
           <DeveloperSettings />
         ) : activeTab === 'library' ? (
           <div className="flex flex-col gap-4">
-            <SearchFilters onSearch={setFilters} />
+            <SearchFilters onSearch={setFilters} bbox={aoiBbox} onClearBbox={onClearAoi} />
             
             <div className="flex gap-2">
               <input 
