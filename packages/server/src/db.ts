@@ -202,6 +202,29 @@ export function initDB() {
   } catch (error) {
     console.error('Migration [v0.10] Failed (series_id):', error);
   }
+
+  // v0.11.0: Create api_keys table
+  try {
+    const tableExists = db.query("SELECT name FROM sqlite_master WHERE type='table' AND name='api_keys'").get();
+    if (!tableExists) {
+      console.log('Migration [v0.11]: Creating api_keys table...');
+      db.run(`
+        CREATE TABLE IF NOT EXISTS api_keys (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          user_id TEXT NOT NULL,
+          key_hash TEXT UNIQUE NOT NULL,
+          prefix TEXT NOT NULL,
+          name TEXT,
+          status TEXT CHECK(status IN ('active', 'revoked')) DEFAULT 'active',
+          created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+          last_used_at DATETIME,
+          FOREIGN KEY(user_id) REFERENCES users(id)
+        )
+      `);
+    }
+  } catch (error) {
+    console.error('Migration [v0.11] Failed (api_keys):', error);
+  }
   
   const imageCount = db.query("SELECT count(*) as count FROM images").get() as { count: number };
   console.log(`✅ Database Initialized. (Total Images: ${imageCount.count})`);

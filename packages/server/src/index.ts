@@ -4,6 +4,7 @@ import { swagger } from '@elysiajs/swagger';
 import { initDB } from './db';
 import { images } from './images';
 import { auth } from './auth';
+import { apiKeys } from './api_keys';
 import { collections } from './collections';
 import { annotations } from './annotations';
 import { stars } from './stars';
@@ -15,6 +16,7 @@ export const app = new Elysia()
   .use(cors())
   .use(swagger())
   .use(auth)
+  .use(apiKeys)
   .use(collections)
   .use(annotations)
   .use(stars)
