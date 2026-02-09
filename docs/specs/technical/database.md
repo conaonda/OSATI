@@ -1,6 +1,6 @@
 # 데이터베이스 스키마 (Database Schema)
 
-> **버전**: 0.10.0  
+> **버전**: 0.11.0  
 > **위치**: `packages/server/src/db.ts`  
 > **DBMS**: SQLite (Bun native)
 
@@ -74,12 +74,25 @@ db.query('PRAGMA journal_mode = WAL;').run();
                     │ url (UNIQUE)     │
                     │ type             │
                     │ title            │
-│ metadata (JSON)  │
-│ thumbnail_url    │
-│ added_by         │
-│ series_id (TEXT) │
+                    │ metadata (JSON)  │
+                    │ thumbnail_url    │
+                    │ added_by         │
+                    │ series_id (TEXT) │
+                    │ created_at       │
+                    │ last_validated_at│
+                    └──────────────────┘
+
+┌──────────────────┐
+│     api_keys     │  (v0.11)
+├──────────────────┤
+│ id (PK)          │
+│ user_id (FK)     │───▶ users.id
+│ key_hash (UNIQUE)│
+│ prefix           │
+│ name             │
+│ status           │
 │ created_at       │
-│ last_validated_at│
+│ last_used_at     │
 └──────────────────┘
 ```
 
@@ -101,27 +114,39 @@ CREATE TABLE IF NOT EXISTS annotations (
 
 | 컬럼 | 타입 | 제약조건 | 설명 |
 |------|------|----------|------|
-| `id` | INTEGER | PK, AUTOINCREMENT | 주석 고유 ID |
-| `user_id` | TEXT | NOT NULL, FK | 소유 사용자 ID |
-| `geometry` | JSON | NOT NULL | GeoJSON 형식의 지오메트리 |
-| `properties` | JSON | - | 라벨(`label`), 색상 등 추가 속성 |
-| `created_at` | DATETIME | DEFAULT ... | 생성 시각 |
-| `updated_at` | DATETIME | DEFAULT ... | 최종 수정 시각 |
+| `id` | INTEGER | PRIMARY KEY AUTOINCREMENT | 자동 증가 ID |
+| `user_id` | TEXT | NOT NULL, FK | 다운로드한 사용자 ID |
+| `image_id` | INTEGER | NOT NULL, FK | 다운로드한 이미지 ID |
+| `downloaded_at` | DATETIME | DEFAULT CURRENT_TIMESTAMP | 다운로드 시각 |
 
-### 7. download_history (다운로드 이력)
+### 8. api_keys (API 키) - v0.11
 
-사용자의 영상 다운로드 및 내보내기 활동을 기록합니다.
+외부 시스템 연동을 위한 API 키를 관리합니다.
 
 ```sql
-CREATE TABLE IF NOT EXISTS download_history (
+CREATE TABLE IF NOT EXISTS api_keys (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id TEXT NOT NULL,
-  image_id INTEGER NOT NULL,
-  downloaded_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY(user_id) REFERENCES users(id),
-  FOREIGN KEY(image_id) REFERENCES images(id)
+  key_hash TEXT UNIQUE NOT NULL,
+  prefix TEXT NOT NULL,
+  name TEXT,
+  status TEXT CHECK(status IN ('active', 'revoked')) DEFAULT 'active',
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  last_used_at DATETIME,
+  FOREIGN KEY(user_id) REFERENCES users(id)
 )
 ```
+
+| 컬럼 | 타입 | 제약조건 | 설명 |
+|------|------|----------|------|
+| `id` | INTEGER | PK, AUTOINCREMENT | API 키 고유 ID |
+| `user_id` | TEXT | NOT NULL, FK | 소유 사용자 ID |
+| `key_hash` | TEXT | UNIQUE, NOT NULL | SHA-256 해시된 키 값 |
+| `prefix` | TEXT | NOT NULL | 키 식별용 접두사 (예: `osati_abc123`) |
+| `name` | TEXT | - | 사용자가 지정한 키 별명 |
+| `status` | TEXT | CHECK IN ('active','revoked') | 키 상태 |
+| `created_at` | DATETIME | DEFAULT ... | 생성 시각 |
+| `last_used_at` | DATETIME | - | 마지막 사용 시각 |
 
 
 ## 테이블 상세

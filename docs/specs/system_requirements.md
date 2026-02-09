@@ -1,6 +1,6 @@
 # OSATI 시스템 현황 및 요구사항
 
-> **현재 버전**: 0.10.0  
+> **현재 버전**: 0.11.0  
 
 
 ## 시스템 개요
@@ -108,6 +108,7 @@ SQLite with WAL 모드를 사용합니다.
 | `stars` | 즐겨찾기 | user_id, image_id |
 | `annotations` | 사용자 주석 | user_id, geometry, properties |
 | `download_history` | 다운로드 이력 | user_id, image_id |
+| `api_keys` | API 키 (v0.11) | user_id, key_hash, prefix, status |
 
 
 ### 5. API 서버 (Server)
@@ -174,7 +175,7 @@ React + Vite 기반 프론트엔드입니다.
 | **메타데이터 내보내기** | 개별 이미지 또는 컬렉션 전체를 **GeoJSON**, **CSV** 형식으로 내보내기 |
 | **URL 동기화** | 지도 위치 및 필터 상태를 URL 파라미터로 유지/공유 |
 
-### 9. 전문가용 분석 및 시계열 (v0.10.0) (NEW)
+### 9. 전문가용 분석 및 시계열 (v0.10.0)
 
 위성 데이터의 수치적 분석과 시간적 변화 추적 기능을 제공합니다.
 
@@ -186,6 +187,21 @@ React + Vite 기반 프론트엔드입니다.
 | **사용자 주석** | 지도 위 그리기를 통한 AOI 지정 및 라벨링 저장 |
 | **시계열 그룹화** | 동일 지역 영상 자동 묶음 (Time-Series Explorer) |
 | **AOI 통계** | 지정된 주석 영역 내 NDVI 평균, 면적 등 수치 산출 |
+
+### 10. 공개 API 및 개발자 도구 (v0.11.0) (NEW)
+
+외부 시스템과 연동을 위한 공개 REST API와 개발자 친화적 도구를 제공합니다.
+
+| 기능 | 설명 |
+|------|------|
+| **API Key 시스템** | 사용자별 API 키 발급, 해시 저장, 취소 기능 |
+| **X-API-KEY 인증** | HTTP 헤더 기반 서버-대-서버 인증 |
+| **공간 쿼리 API** | BBOX(영역) 및 Point(좌표) 기반 이미지 검색 |
+| **Rate Limiting** | 분당 100회 호출 제한 (`elysia-rate-limit`) |
+| **개발자 UI** | 사이드바 내 API 키 관리 화면 |
+| **Reverse Geocoding** | Nominatim 연동 자동 지역명 부여 |
+| **레이어 투명도** | 지도 레이어 투명도 실시간 조절 |
+| **OpenAPI 고도화** | Swagger 응답 스키마 정의 및 문서 개선 |
 
 ---
 
@@ -267,6 +283,34 @@ Body: { image_id, geometry }
 Response: { ndvi_avg, cloud_cover, area_sqm, timestamp }
 ```
 
+### API 키 관리 API (`/api-keys`) (v0.11)
+
+```typescript
+// API 키 목록 조회
+GET /api-keys
+Headers: { Authorization: "Bearer <token>" }
+
+// API 키 생성
+POST /api-keys
+Body: { name?: string }
+Response: { id, prefix, secret, name }  // secret은 최초 1회만 반환
+
+// API 키 폐기
+DELETE /api-keys/:id
+```
+
+### 공간 쿼리 파라미터 (v0.11)
+
+이미지 검색 API (`GET /images`)에 공간 쿼리 파라미터가 추가되었습니다:
+
+```typescript
+// BBOX 검색 (영역 내 이미지)
+GET /images?bbox=126.5,37.0,127.5,38.0
+
+// Point 검색 (좌표 포함 이미지)
+GET /images?point=127.0,37.5
+```
+
 ### 컬렉션 API (`/collections`)
 
 
@@ -293,10 +337,11 @@ GET /collections/:id/images?query=...
 
 | 문서 | 설명 |
 |------|------|
-| [`technical/authentication.md`](./technical/authentication.md) | 인증 시스템 아키텍처 |
+| [`technical/authentication.md`](./technical/authentication.md) | 인증 시스템 아키텍처 (JWT + API Key) |
 | [`technical/database.md`](./technical/database.md) | 데이터베이스 스키마 |
 | [`technical/crawler.md`](./technical/crawler.md) | 크롤러 다중 소스 아키텍처 |
 | [`technical/map-visualization.md`](./technical/map-visualization.md) | 지도 시각화 및 좌표계 변환 |
+| [`technical/public-api-guide.md`](./technical/public-api-guide.md) | 공개 API 사용 가이드 |
 
 ---
 
@@ -315,12 +360,11 @@ GET /collections/:id/images?query=...
 
 ### v1.0: 프로덕션 릴리스 (Next)
 
-- [ ] **전체 기능 테스트**: 고충실도 페르소나 테스트 완성
+- [ ] **전체 기능 테스트**: E2E 테스트 커버리지 확대
 - [ ] **성능 벤치마크**: 로딩 시간, 메모리 사용량 측정
 - [ ] **보안 점검**: 인증, 인가, 입력 검증 강화
 - [ ] **사용자 문서**: 시작 가이드, FAQ, 튜토리얼 완비
 - [ ] **OAuth 통합**: Google/GitHub 소셜 로그인
-- [ ] **공개 REST API**: 외부 연동을 위한 공식 API 오픈
 
 
 ---
@@ -329,10 +373,10 @@ GET /collections/:id/images?query=...
 
 | 버전 | 날짜 | 주요 변경 사항 |
 |------|------|---------------|
+| v0.11.0 | 2026-02-09 | 공개 API (API Key, 공간쿼리, Rate Limiting), 개발자 UI, Reverse Geocoding |
 | v0.10.0 | 2026-02-08 | 시계열 분석, 차분 모드, AOI 통계, 대시보드 리뉴얼 |
 | v0.9.0 | 2026-02-08 | 전문가용 UI, 다크 모드, Swipe 도구, 주석 시스템, 가상 스크롤 |
 | v0.7.0 | 2026-02-08 | 데이터 다운로드/내보내기, 컬렉션 검색, 배경지도 선택 |
-
 | v0.6.0 | 2025-02-07 | 수집 현황 대시보드, 공개 컬렉션 공유 |
 | v0.5.0 | 2025-02-07 | 이미지 상세 모달, 메타데이터 패널, URL 동기화 |
 | v0.4.0 | 2025-02-07 | 검색 필터 강화 (날짜, 구름량, 소스), 정렬 |
@@ -343,4 +387,4 @@ GET /collections/:id/images?query=...
 자세한 변경 이력은 [CHANGELOG.md](../../CHANGELOG.md)를 참조하세요.
 
 ---
-*마지막 업데이트: 2026-02-08*
+*마지막 업데이트: 2026-02-09*

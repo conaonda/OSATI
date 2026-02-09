@@ -324,9 +324,10 @@ MAJOR.MINOR.PATCH
     - [Keep a Changelog](https://keepachangelog.com/ko/1.0.0/) 형식 준수
     - Added, Changed, Deprecated, Removed, Fixed, Security 섹션 구분
 
-[ ] REQUIREMENTS.md 업데이트
-    - 구현 완료된 기능을 '구현 예정'에서 '구현 완료'로 이동
+[ ] system_requirements.md 업데이트 (docs/specs/system_requirements.md)
+    - 구현 완료된 기능 섹션에 신규 기능 추가
     - 새로 발견된 제약 사항이나 요구사항 반영
+    - 버전 번호 및 버전 이력 갱신
 ```
 
 ### 4. 빌드 확인
@@ -367,8 +368,8 @@ MAJOR.MINOR.PATCH
 ```
 [ ] README.md 업데이트 (필요 시)
 [ ] CHANGELOG.md 작성
-[ ] REQUIREMENTS.md 업데이트 (기능 변경 시)
-[ ] 기술 문서 업데이트 (docs/technical/)
+[ ] system_requirements.md 업데이트 (docs/specs/system_requirements.md)
+[ ] 기술 문서 업데이트 (docs/specs/technical/)
 [ ] API 문서 업데이트 (Swagger)
 ```
 
@@ -421,7 +422,9 @@ packages/crawler/package.json
 | `docs/technical/xxx.md` | 설명 |
 ```
 
-### Step 3: REQUIREMENTS.md 업데이트
+### Step 3: system_requirements.md 업데이트
+
+`docs/specs/system_requirements.md` 파일을 업데이트합니다:
 
 ```markdown
 ## 구현 완료 기능 (v0.X.0)
@@ -830,7 +833,7 @@ git checkout -b hotfix/0.3.1
 
 ### 문서
 - [ ] CHANGELOG.md 작성
-- [ ] REQUIREMENTS.md 업데이트
+- [ ] system_requirements.md 업데이트 (docs/specs/)
 - [ ] README.md 버전 배지 업데이트
 - [ ] 기술 문서 업데이트
 
