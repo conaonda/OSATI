@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import CogDecoderWorker from '../workers/cog-decoder.worker?worker';
 import Map from 'ol/Map';
 import View from 'ol/View';
@@ -8,6 +8,8 @@ import VectorLayer from 'ol/layer/Vector';
 import VectorSource from 'ol/source/Vector';
 import Cluster from 'ol/source/Cluster';
 import GeoTIFF from 'ol/source/GeoTIFF';
+import DataTile from 'ol/source/DataTile';
+import TileGrid from 'ol/tilegrid/TileGrid';
 import OSM from 'ol/source/OSM';
 import XYZ from 'ol/source/XYZ';
 import Point from 'ol/geom/Point';
@@ -16,7 +18,7 @@ import { Circle as CircleStyle, Fill, Stroke, Style, Text } from 'ol/style';
 import { defaults as defaultControls } from 'ol/control';
 import { DrawControl } from './DrawControl';
 import { BasemapSelector, BasemapType } from './BasemapSelector';
-import { Pencil, Eraser, Bug } from 'lucide-react'; // Added Bug icon
+import { Pencil, Eraser, Bug, Loader2 } from 'lucide-react'; // Added Loader2
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
 import proj4 from 'proj4';
@@ -27,6 +29,7 @@ import { setEPSGLookup } from 'ol/proj/proj4';
 
 // Register proj4 with OpenLayers
 register(proj4);
+
 
 // EPSG Lookup function using epsg.io (No API Key needed)
 setEPSGLookup(async (code): Promise<string> => {
@@ -102,16 +105,23 @@ export function MapComponent({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [swipePosition, setSwipePosition] = useState(0.5);
   const [prevCogUrl, setPrevCogUrl] = useState<string | null>(null);
+  const [calculatedStats, setCalculatedStats] = useState<{ min: number, max: number } | null>(null);
+  
+  // Performance logging
+  const loadStartTime = useRef<number>(0);
 
   if (cogUrl !== prevCogUrl) {
     setPrevCogUrl(cogUrl);
+    setCalculatedStats(null); // Reset stats on URL change
     if (cogUrl) {
       setIsLoading(true);
       setErrorMsg(null);
+      loadStartTime.current = performance.now();
     }
   }
 
   const swipeRef = useRef(swipePosition);
+
   useEffect(() => {
     swipeRef.current = swipePosition;
   }, [swipePosition]);
@@ -422,8 +432,120 @@ export function MapComponent({
   }, [basemap]);
 
 
-  // Handle COG Layer updates (Overlay)
+  const [loadingProgress, setLoadingProgress] = useState(0);
+  const workerRef = useRef<Worker | null>(null);
+  const pendingRequests = useRef<Map<string, { resolve: (data: any) => void, reject: (err: any) => void }>>(new Map());
 
+  // Initialize unified worker
+  useEffect(() => {
+    const worker = new CogDecoderWorker();
+    workerRef.current = worker;
+
+    worker.onmessage = (e) => {
+      const { type, id, data, metadata, error } = e.data;
+
+      if (type === 'TILE_LOADED') {
+        const req = pendingRequests.current.get(id);
+        if (req) {
+          req.resolve(data); // data is TypedArray
+          pendingRequests.current.delete(id);
+        }
+      } else if (type === 'LOAD_SUCCESS') {
+         const req = pendingRequests.current.get(id);
+         if (req) {
+             req.resolve(metadata);
+             pendingRequests.current.delete(id);
+         }
+      } else if (type === 'TILE_EMPTY') {
+          const req = pendingRequests.current.get(id);
+          if (req) {
+              req.resolve(new Float32Array(0)); // Empty
+              pendingRequests.current.delete(id);
+          }
+      } else if (type === 'stats') {
+          const { min, max } = e.data;
+          // Resolve stats promise if it exists
+          const req = pendingRequests.current.get(id);
+          if (req) {
+              req.resolve({ min, max });
+              pendingRequests.current.delete(id);
+          }
+      } else if (type === 'ERROR' || type === 'CANCELLED') {
+          const req = pendingRequests.current.get(id);
+          if (req) {
+              req.reject(new Error(error || 'Cancelled'));
+              pendingRequests.current.delete(id);
+          }
+      }
+    };
+
+    worker.onerror = (err) => {
+        console.error('Worker error:', err);
+    };
+
+    return () => {
+        worker.terminate();
+        workerRef.current = null;
+    };
+  }, []);
+
+  // Helper to request from worker
+  const postWorkerMessage = useCallback((message: any) => {
+      return new Promise<any>((resolve, reject) => {
+          if (!workerRef.current) {
+              reject(new Error('Worker not initialized'));
+              return;
+          }
+          const id = message.id || Math.random().toString(36).substring(2, 9);
+          pendingRequests.current.set(id, { resolve, reject });
+          workerRef.current.postMessage({ ...message, id });
+      });
+  }, []);
+
+  // Fetch Image Stats & Metadata (Unified)
+  useEffect(() => {
+    if (!cogUrl) {
+        setCalculatedStats(null);
+        return;
+    }
+    
+    const loadCog = async () => {
+        setIsLoading(true);
+        setErrorMsg(null);
+        loadStartTime.current = performance.now();
+
+        try {
+            // 1. Get Stats (reuse existing worker logic)
+            // We use a specific ID for stats to track it
+            const statsPromise = postWorkerMessage({ url: cogUrl, type: 'stats' });
+            
+            // 2. Load Metadata (for Async Rendering)
+            // We fire this in parallel if we want, but for now let's sequence to ensure file is open
+            // Actually, 'stats' in worker opens the file too. 
+            // Let's modify worker to handle generic 'LOAD_COG' which returns metadata AND maybe stats?
+            // For now, let's keep stats separate as it iterates pixels.
+            
+            const stats = await statsPromise;
+            console.log('Worker stats received:', stats.min, stats.max);
+            setCalculatedStats({ min: stats.min, max: stats.max });
+
+        } catch (err: any) {
+            console.warn('Worker stats failed, falling back to defaults:', err);
+            setCalculatedStats({ min: 0, max: 65535 });
+        }
+    };
+
+    loadCog();
+    
+    return () => {
+        // Cancel pending requests for this URL
+        if (workerRef.current) {
+            workerRef.current.postMessage({ type: 'CANCEL', url: cogUrl });
+        }
+    };
+  }, [cogUrl, postWorkerMessage]);
+
+  // Handle COG Layer updates (Overlay)
   useEffect(() => {
     if (!mapInstance.current || !cogUrl) {
         if (layerRef.current && mapInstance.current) {
@@ -433,80 +555,181 @@ export function MapComponent({
         return;
     }
 
-    // Remove existing COG layer
-    if (layerRef.current) {
-      mapInstance.current.removeLayer(layerRef.current);
+    if (!calculatedStats) return;
+
+    // Handle Analysis Mode or Comparison by falling back to Sync (for now)
+    // To support analysis asynchronously, we would need to load both COGs in worker
+    if (analysisMode !== 'none' && cogUrlCompare) {
+        renderSync();
+        return;
     }
 
-    // Determine sources based on analysis mode
-    const sources = [{ url: cogUrl }];
-    if (analysisMode === 'difference' && cogUrlCompare) {
-      sources.push({ url: cogUrlCompare });
-    }
-
-    const source = new GeoTIFF({
-      sources: sources as any,
-      normalize: true
-    });
-
-    // Handle loading state
-    const handleSourceChange = () => {
-      const state = source.getState();
-      if (state === 'ready' || state === 'error') {
-        setIsLoading(false);
-        if (state === 'error') {
-          setErrorMsg(t('failed_load_image'));
-        }
-      }
-    };
-    source.on('change', handleSourceChange);
-
-    // V08-PERF-03: Pre-decode metadata in worker to avoid UI lag
-    const worker = new CogDecoderWorker();
-    worker.postMessage({ url: cogUrl });
-    worker.onmessage = (e) => {
-      if (e.data.error) {
-        console.warn('Worker pre-decode failed:', e.data.error);
-      } else {
-        console.log('Worker pre-decoded image size:', e.data.width, 'x', e.data.height);
-      }
-      worker.terminate();
-    };
-
-    const layer = new TileLayer({
-      source: source,
-      zIndex: 100
-    });
-
-    layerRef.current = layer;
-    layer.setOpacity(opacity);
-    mapInstance.current.addLayer(layer);
-
-    // Zoom to extent
-    source.getView().then((viewConfig) => {
-      setIsLoading(false);
-      if (!mapInstance.current || !viewConfig.extent) return;
-      const sourceProjection = viewConfig.projection;
-      const mapProjection = mapInstance.current.getView().getProjection();
-      let extentToFit = viewConfig.extent;
-      if (sourceProjection && sourceProjection !== mapProjection.getCode()) {
+    const renderAsync = async () => {
         try {
-          extentToFit = transformExtent(viewConfig.extent, sourceProjection, mapProjection);
-        } catch (e) {
-          console.warn('Failed to transform extent', e);
-        }
-      }
-      mapInstance.current.getView().fit(extentToFit, { padding: [50, 50, 50, 50], duration: 500 });
-    }).catch(err => {
-      console.error('Failed to get view config:', err);
-      setIsLoading(false);
-    });
+            // Request Metadata from worker
+            const metadata = await postWorkerMessage({ type: 'LOAD_COG', url: cogUrl });
+            
+            if (!mapInstance.current) return;
 
-    return () => {
-      source.un('change', handleSourceChange);
+            // Remove existing layer
+            if (layerRef.current) {
+                mapInstance.current.removeLayer(layerRef.current);
+            }
+
+            // Detect EPSG from GeoKeys if possible (Simplified)
+            // geoKeys.ProjectedCSTypeGeoKey = 32636 (EPSG Code)
+            let projection = 'EPSG:3857'; // Default Web Mercator
+            if (metadata.geoKeys) {
+                 const epsg = metadata.geoKeys.ProjectedCSTypeGeoKey || metadata.geoKeys.GeographicTypeGeoKey;
+                 if (epsg) {
+                     projection = `EPSG:${epsg}`;
+                     // Ensure projection is defined in proj4
+                     if (!proj4.defs(projection)) {
+                         // Attempt lookup? Or fallback
+                         console.log(`Unknown projection ${projection}, attempting dynamic lookup...`);
+                         // We can't await here easily inside the render flow without blocking
+                         // So we might rely on the existing setEPSGLookup mechanism if it triggered earlier
+                         // For now, let's assume if it's not 3857/4326, we fallback to sync
+                         if (projection !== 'EPSG:3857' && projection !== 'EPSG:4326') {
+                             throw new Error('Unsupported projection for async render');
+                         }
+                     }
+                 }
+            }
+
+            // Sort resolutions (OpenLayers expects Descending: High Value (Low Zoom) -> Low Value (High Zoom))
+            const resolutions = [...metadata.resolutions].sort((a: number, b: number) => b - a);
+            
+            const tileGrid = new TileGrid({
+                origin: metadata.origin.slice(0, 2), // [x, y]
+                resolutions: resolutions,
+                tileSize: [metadata.tileWidth, metadata.tileHeight]
+            });
+
+            // Create DataTile Source
+            const source = new DataTile({
+                tileGrid: tileGrid,
+                projection: projection,
+                loader: (z, x, y) => {
+                    const res = resolutions[z];
+                    // Find image index
+                    let imageIndex = 0;
+                    let minDiff = Infinity;
+                    for(let i=0; i<metadata.resolutions.length; i++) {
+                         const diff = Math.abs(metadata.resolutions[i] - res);
+                         if(diff < minDiff) {
+                             minDiff = diff;
+                             imageIndex = i;
+                         }
+                    }
+
+                    return postWorkerMessage({
+                        type: 'GET_TILE',
+                        url: cogUrl,
+                        z: imageIndex,
+                        x, 
+                        y
+                    });
+                },
+                bandCount: metadata.samplesPerPixel || 4,
+            });
+
+            // Handle loading state
+            source.on('tileloadstart', () => {
+                if(loadingProgress < 100) setLoadingProgress(p => Math.min(p + 5, 90));
+            });
+            source.on('tileloadend', () => {
+                 setLoadingProgress(100);
+                 setTimeout(() => setLoadingProgress(0), 500);
+            });
+            source.on('tileloaderror', () => {
+                 setLoadingProgress(0);
+            });
+
+            const layer = new TileLayer({
+                source: source,
+                zIndex: 100,
+                opacity: opacity
+            });
+
+            layerRef.current = layer;
+            mapInstance.current.addLayer(layer);
+            
+            // Zoom to extent
+            if (metadata.bbox) {
+                 const extent = [metadata.bbox[0], metadata.bbox[1], metadata.bbox[2], metadata.bbox[3]];
+                 const mapProjection = mapInstance.current.getView().getProjection();
+                 
+                 let extentToFit = extent;
+                 if (projection !== mapProjection.getCode()) {
+                    try {
+                        extentToFit = transformExtent(extent, projection, mapProjection);
+                    } catch(e) { console.warn('Transform failed', e); }
+                 }
+                 
+                 mapInstance.current.getView().fit(extentToFit, { padding: [50, 50, 50, 50], duration: 500 });
+            }
+            
+            setIsLoading(false);
+
+        } catch (err) {
+            console.warn('Async rendering failed, falling back to sync:', err);
+            renderSync();
+        }
     };
 
-  }, [cogUrl, t, analysisMode, cogUrlCompare]); // Removed opacity
+    const renderSync = () => {
+         // Existing Logic for Sync Rendering
+        if (layerRef.current && mapInstance.current) {
+            mapInstance.current.removeLayer(layerRef.current);
+        }
+
+        const sources = [{ url: cogUrl }];
+        if (analysisMode === 'difference' && cogUrlCompare) {
+            sources.push({ url: cogUrlCompare });
+        }
+
+        const source = new GeoTIFF({
+            sources: sources as any,
+            normalize: false 
+        });
+
+        // ... existing loading handlers ...
+        const handleSourceChange = () => {
+             const state = source.getState();
+             if (state === 'ready' || state === 'error') {
+                 setIsLoading(false);
+                 if (state === 'error') setErrorMsg(t('failed_load_image'));
+             }
+        };
+        source.on('change', handleSourceChange);
+
+        const layer = new TileLayer({
+            source: source,
+            zIndex: 100
+        });
+
+        layerRef.current = layer;
+        layer.setOpacity(opacity);
+        mapInstance.current?.addLayer(layer);
+        
+        source.getView().then((viewConfig) => {
+             // ... existing fit logic ...
+             if (mapInstance.current && viewConfig.extent) {
+                 mapInstance.current.getView().fit(viewConfig.extent, { padding: [50, 50, 50, 50], duration: 500 });
+             }
+        });
+    };
+
+    // Try Async First
+    renderAsync();
+
+  }, [cogUrl, calculatedStats, postWorkerMessage, analysisMode, cogUrlCompare, opacity, t]);
+
+  // Helper for normalizing band values based on calculated stats
+  const normalize = (bandIndex: number, min: number, max: number) => {
+      return ['/', ['-', ['band', bandIndex], min], ['-', max, min]];
+  };
 
   // Update Opacity
   useEffect(() => {
@@ -529,6 +752,8 @@ export function MapComponent({
       return;
     }
 
+    // Note: For comparison layer, we currently keep normalize: true for simplicity
+    // unless we want to share stats. If stutter persists, we should optimize this too.
     const source = new GeoTIFF({
       sources: [{ url: cogUrlCompare }],
       normalize: true
@@ -606,13 +831,16 @@ export function MapComponent({
 
   // Handle Visualization / Analysis Style Updates
   useEffect(() => {
-    if (!layerRef.current) return;
+    if (!layerRef.current || !calculatedStats) return;
 
+    const { min, max } = calculatedStats;
     let style;
+
     if (analysisMode === 'ndvi') {
       // NDVI = (NIR - Red) / (NIR + Red)
-      // Standard 4-band COG (R, G, B, NIR)
-      // Red=1, NIR=4
+      // Standard 4-band COG (R, G, B, NIR) -> Red=1, NIR=4
+      // NDVI is independent of scaling (ratio), so we can use raw bands directly
+      // However, we need to map the result (-1 to 1) to colors
       style = {
         color: [
           'interpolate',
@@ -629,13 +857,20 @@ export function MapComponent({
       };
     } else if (analysisMode === 'difference' && cogUrlCompare) {
       // Difference Analysis: Img2 - Img1
-      // Assuming both are 4-band: Img1(1-4), Img2(5-8)
-      // We'll compare NIR bands (4 and 8)
+      // We normalize bands first to ensure comparable ranges
+      const b1 = normalize(4, min, max); // NIR Img1
+      // For Img2 (bands 5-8), we assume same stats for now (simplified) or ideally calculate stats for img2 too
+      // Since cogUrlCompare creates a separate source usually, but here 'sources' has 2 urls? 
+      // Wait, GeoTIFF source with multiple sources treats them as combined bands?
+      // Yes, bands 1-4 from source1, 5-8 from source2.
+      // So we use same normalization for Img2 (bands 8 vs 4)
+      const b2 = normalize(8, min, max); 
+
       style = {
         color: [
           'interpolate',
           ['linear'],
-          ['-', ['band', 8], ['band', 4]],
+          ['-', b2, b1],
           -0.5, [255, 0, 0, 1],   // Sharp decrease: Red
           0, [255, 255, 255, 0],  // No change: Transparent
           0.5, [0, 255, 0, 1]     // Sharp increase: Green
@@ -643,18 +878,27 @@ export function MapComponent({
       };
     } else {
       const { bands } = vizParams;
+      // Normal RGB visualization
+      // We must normalize raw values to 0-1 for display
       style = {
         color: [
           'case',
+          // If sum is > 0 (data exists)
           ['>', ['+', ['band', bands[0]], ['band', bands[1]], ['band', bands[2]]], 0],
-          ['array', ['band', bands[0]], ['band', bands[1]], ['band', bands[2]], 1],
-          ['array', 0, 0, 0, 0]
+          ['array', 
+            normalize(bands[0], min, max), 
+            normalize(bands[1], min, max), 
+            normalize(bands[2], min, max), 
+            1
+          ],
+          ['array', 0, 0, 0, 0] // Transparent if no data
         ],
       };
     }
     
     layerRef.current.setStyle(style);
-  }, [vizParams, cogUrl, analysisMode, cogUrlCompare]);
+  }, [vizParams, cogUrl, analysisMode, cogUrlCompare, calculatedStats]);
+
 
 
   return (
@@ -738,12 +982,23 @@ export function MapComponent({
       />
 
       {isLoading && (
-        <div className="absolute inset-0 flex items-center justify-center bg-black/50 z-50 pointer-events-none">
-          <div className="text-white bg-gray-900 px-4 py-2 rounded shadow-lg border border-gray-700">
-            {t('loading_satellite_image')}
+        <div className="absolute inset-0 flex items-center justify-center bg-black/50 z-50 pointer-events-none flex-col gap-4">
+          <div className="text-white bg-gray-900 px-6 py-4 rounded-lg shadow-xl border border-gray-700 flex flex-col items-center gap-3 min-w-[200px]">
+            <Loader2 className="animate-spin text-blue-500" size={32} />
+            <span className="font-medium text-sm">{t('loading_satellite_image')}</span>
+            
+            {loadingProgress > 0 && (
+                 <div className="w-full bg-gray-700 rounded-full h-1.5 mt-1 overflow-hidden">
+                     <div 
+                        className="bg-blue-500 h-full rounded-full transition-all duration-300 ease-out" 
+                        style={{ width: `${loadingProgress}%` }} 
+                     />
+                 </div>
+            )}
           </div>
         </div>
       )}
+
       {errorMsg && (
         <div className="absolute top-20 left-1/2 -translate-x-1/2 bg-red-900/90 text-white px-4 py-2 rounded shadow-lg border border-red-500 z-50">
           {t('error')}: {errorMsg}
