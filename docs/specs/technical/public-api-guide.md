@@ -1,58 +1,61 @@
-# OSATI Public API Guide
+# OSATI 공개 API 가이드
 
-Welcome to the OSATI Public API! This guide explains how to interact with the OSATI platform programmatically.
+> **버전**: 0.11.0  
+> **위치**: `packages/server/src/api_keys.ts`, `packages/server/src/images.ts`
 
-## Authentication
+OSATI 공개 API에 오신 것을 환영합니다! 이 가이드는 OSATI 플랫폼과 프로그래밍 방식으로 상호작용하는 방법을 설명합니다.
 
-The OSATI Public API supports two types of authentication:
+## 인증
 
-1.  **API Keys (Recommended for scripts/automated tools)**:
-    -   Generate an API Key from the **Developer** tab in the Sidebar.
-    -   Include the key in the `X-API-KEY` header of your requests.
-    -   Format: `osati_live_[prefix]_[secret]`
+OSATI 공개 API는 두 가지 인증 방식을 지원합니다:
 
-2.  **JWT Tokens (Used by the web client)**:
-    -   Include the token in the `Authorization` header as `Bearer <token>`.
+1. **API 키 (스크립트/자동화 도구에 권장)**:
+   - 사이드바의 **개발자** 탭에서 API 키를 생성합니다.
+   - 요청의 `X-API-KEY` 헤더에 키를 포함합니다.
+   - 형식: `osati_live_[prefix]_[secret]`
+
+2. **JWT 토큰 (웹 클라이언트에서 사용)**:
+   - `Authorization` 헤더에 `Bearer <token>` 형식으로 토큰을 포함합니다.
 
 ---
 
-## Core Endpoints
+## 핵심 엔드포인트
 
-### 1. Search Satellite Images
+### 1. 위성 이미지 검색
 `GET /images`
 
-Search for images using various filters including spatial queries.
+공간 쿼리를 포함한 다양한 필터를 사용하여 이미지를 검색합니다.
 
-**Query Parameters:**
-- `bbox`: `minLon,minLat,maxLon,maxLat` (e.g. `126.5,37.2,127.5,38.2`)
-- `point`: `lon,lat` (e.g. `127.0,37.5`)
-- `start_date` / `end_date`: ISO 8601 strings (e.g. `2024-01-01`)
-- `max_cloud_cover`: Max percentage (0-100)
-- `source`: Comma-separated source IDs (e.g. `sentinel-2-l2a,landsat-c2-l2`)
-- `limit` / `offset`: For pagination
+**쿼리 파라미터:**
+- `bbox`: `minLon,minLat,maxLon,maxLat` (예: `126.5,37.2,127.5,38.2`)
+- `point`: `lon,lat` (예: `127.0,37.5`)
+- `start_date` / `end_date`: ISO 8601 형식 문자열 (예: `2024-01-01`)
+- `max_cloud_cover`: 최대 구름량 비율 (0-100)
+- `source`: 쉼표로 구분된 소스 ID (예: `sentinel-2-l2a,landsat-c2-l2`)
+- `limit` / `offset`: 페이지네이션용
 
-**Example:**
+**예제:**
 ```bash
 curl -H "X-API-KEY: your_api_key" \
      "http://localhost:3000/images?point=127.0,37.5&max_cloud_cover=10"
 ```
 
-### 2. Export Metadata
+### 2. 메타데이터 내보내기
 `GET /images/:id/export`
 
-Export image metadata in GeoJSON or CSV format.
+이미지 메타데이터를 GeoJSON 또는 CSV 형식으로 내보냅니다.
 
-**Query Parameters:**
-- `format`: `geojson` (default) or `csv`
+**쿼리 파라미터:**
+- `format`: `geojson` (기본값) 또는 `csv`
 
-### 3. Download Image (Redirect)
+### 3. 이미지 다운로드 (리다이렉트)
 `GET /images/:id/download`
 
-Redirects directly to the original GeoTIFF/COG file.
+원본 GeoTIFF/COG 파일로 직접 리다이렉트합니다.
 
 ---
 
-## Code Examples
+## 코드 예제
 
 ### Python
 
@@ -66,7 +69,7 @@ headers = {
     "X-API-KEY": API_KEY
 }
 
-# 1. Search for images near Seoul
+# 1. 서울 근처 이미지 검색
 params = {
     "point": "126.9780,37.5665",
     "max_cloud_cover": 5,
@@ -79,7 +82,7 @@ images = response.json()
 for img in images:
     print(f"ID: {img['id']}, Title: {img['title']}, URL: {img['url']}")
 
-# 2. Get download link for the first image
+# 2. 첫 번째 이미지의 다운로드 링크 가져오기
 if images:
     img_id = images[0]['id']
     download_url = f"{API_URL}/images/{img_id}/download"
@@ -115,19 +118,19 @@ searchImages();
 
 ---
 
-## Rate Limiting
+## 요청 제한 (Rate Limiting)
 
-- **Default Limit**: 100 requests per minute per API Key/IP.
-- Exceeding the limit will return a `429 Too Many Requests` status.
+- **기본 제한**: API 키/IP당 분당 100회 요청
+- 제한 초과 시 `429 Too Many Requests` 상태가 반환됩니다.
 
 ---
 
-## Error Handling
+## 오류 처리
 
-| Status | Meaning |
+| 상태 코드 | 의미 |
 |---|---|
-| 401 | Invalid or missing API Key / Token |
-| 403 | Forbidden (trying to access a private collection you don't own) |
-| 404 | Resource not found |
-| 429 | Rate limit exceeded |
-| 500 | Internal server error |
+| 401 | 유효하지 않거나 누락된 API 키 / 토큰 |
+| 403 | 접근 금지 (소유하지 않은 비공개 컬렉션에 접근 시도) |
+| 404 | 리소스를 찾을 수 없음 |
+| 429 | 요청 제한 초과 |
+| 500 | 내부 서버 오류 |
