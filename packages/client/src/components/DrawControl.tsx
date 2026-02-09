@@ -13,13 +13,25 @@ interface DrawControlProps {
   onDrawEnd: (geometry: any) => void;
   active: boolean;
   onSaveSuccess?: () => void;
+  clearFeatures?: boolean; // true일 때 그려진 AOI 삭제
+  onClearComplete?: () => void; // 삭제 완료 콜백
 }
 
-export function DrawControl({ map, onDrawEnd, active, onSaveSuccess }: DrawControlProps) {
+export function DrawControl({ map, onDrawEnd, active, onSaveSuccess, clearFeatures, onClearComplete }: DrawControlProps) {
   const sourceRef = useRef(new VectorSource());
   const layerRef = useRef<BaseLayer | null>(null);
   const drawRef = useRef<Draw | null>(null);
   const { token } = useAuth();
+
+  // clearFeatures가 true가 되면 source 초기화
+  useEffect(() => {
+    if (clearFeatures && sourceRef.current) {
+      sourceRef.current.clear();
+      if (onClearComplete) {
+        onClearComplete();
+      }
+    }
+  }, [clearFeatures, onClearComplete]);
 
   useEffect(() => {
     if (!map) return;

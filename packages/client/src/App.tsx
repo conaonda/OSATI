@@ -32,6 +32,8 @@ function Home() {
 
   // AOI (Area of Interest) bbox 상태: 지도에서 그린 영역
   const [aoiBbox, setAoiBbox] = useState<string | undefined>(undefined);
+  // 지도에서 AOI를 지우기 위한 트리거 상태
+  const [clearAoiTrigger, setClearAoiTrigger] = useState(false);
 
   const handleSelectImage = useCallback((url: string, id?: number) => {
     setCogUrl(url);
@@ -41,11 +43,18 @@ function Home() {
   // AOI 설정 콜백: geometry를 bbox 문자열로 변환
   const handleAoiDrawn = useCallback((bbox: string) => {
     setAoiBbox(bbox);
+    setClearAoiTrigger(false); // AOI가 그려지면 clear 트리거 리셋
   }, []);
 
-  // AOI 초기화
+  // AOI 초기화 (상태 + 지도에서 삭제)
   const handleClearAoi = useCallback(() => {
     setAoiBbox(undefined);
+    setClearAoiTrigger(true); // 지도에서 AOI 삭제 트리거
+  }, []);
+
+  // 지도에서 AOI 삭제 완료 시 트리거 리셋
+  const handleClearAoiComplete = useCallback(() => {
+    setClearAoiTrigger(false);
   }, []);
 
   return (
@@ -75,6 +84,8 @@ function Home() {
           cogUrlCompare={cogUrlCompare}
           onRefreshAnnotations={refreshAnnotations}
           onAoiDrawn={handleAoiDrawn}
+          clearAoi={clearAoiTrigger}
+          onClearAoiComplete={handleClearAoiComplete}
         />
         {!cogUrl && (
           <div className="absolute top-5 left-1/2 -translate-x-1/2 bg-black/70 px-4 py-2 rounded-full text-white pointer-events-none z-10">

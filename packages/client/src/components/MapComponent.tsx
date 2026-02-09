@@ -58,6 +58,8 @@ interface MapProps {
   annotationRefreshKey?: number;
   opacity?: number;
   onAoiDrawn?: (bbox: string) => void; // AOI 그리기 완료 시 bbox 전달
+  clearAoi?: boolean; // true일 때 지도에서 그려진 AOI 삭제
+  onClearAoiComplete?: () => void; // AOI 삭제 완료 콜백
 }
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
@@ -71,7 +73,9 @@ export function MapComponent({
   onRefreshAnnotations,
   annotationRefreshKey = 0,
   opacity = 1,
-  onAoiDrawn
+  onAoiDrawn,
+  clearAoi,
+  onClearAoiComplete
 }: MapProps) {
   const { t } = useTranslation();
   const { token } = useAuth();
@@ -729,6 +733,8 @@ export function MapComponent({
           }
         }} 
         onSaveSuccess={onRefreshAnnotations}
+        clearFeatures={clearAoi}
+        onClearComplete={onClearAoiComplete}
       />
 
       {isLoading && (
