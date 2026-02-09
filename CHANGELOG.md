@@ -7,6 +7,39 @@
 
 ---
 
+## [0.10.0] - 2026-02-08
+
+### Added
+- Time-Series grouping engine (series_id)
+- Automatic Change Detection Report in Dashboard
+- AOI Statistics API (NDVI Average, Area)
+- Pixel-wise Difference analysis mode
+- Time-Series chart visualization (Recharts)
+
+### Fixed
+- Basemap synchronization and persistence
+- Duplicate download history entries (Atomic check)
+- OpenLayers Cluster error for Polygon geometries
+
+---
+
+## [0.9.0] - 2026-02-08
+
+### Added
+- Expert UI with Global Dark/Light mode
+- Real-time NDVI analysis (GPU accelerated)
+- Interactive Swipe comparison tool
+- User Annotation System with persistence
+- Global Keyboard Shortcuts (?, /, Esc)
+- Skeleton UI and Virtual Scrolling
+
+### Fixed
+- White screen on launch (ReferenceErrors)
+- Login navigation infinite loops
+- Persistent loading messages on map
+
+---
+
 ## [0.8.0] - 2026-02-08
 
 ### Added

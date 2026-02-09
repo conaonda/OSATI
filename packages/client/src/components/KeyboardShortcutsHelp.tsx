@@ -1,7 +1,6 @@
 import { X, Keyboard, Command } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useShortcuts, Shortcut } from '../context/ShortcutContext';
-import { useEffect, useState } from 'react';
 
 interface KeyboardShortcutsHelpProps {
   isOpen: boolean;
@@ -32,21 +31,18 @@ const STATIC_SHORTCUTS: Shortcut[] = [
 export function KeyboardShortcutsHelp({ isOpen, onClose }: KeyboardShortcutsHelpProps) {
   const { t } = useTranslation();
   const { shortcuts: registeredShortcuts } = useShortcuts([]);
-  const [displayedShortcuts, setDisplayedShortcuts] = useState<Shortcut[]>([]);
 
-  useEffect(() => {
-    // Merge registered shortcuts with static ones, removing duplicates by ID
-    const merged = [...STATIC_SHORTCUTS];
-    
-    registeredShortcuts.forEach(s => {
-      // Avoid duplicates if IDs match
-      if (!merged.some(m => m.id === s.id)) {
-        merged.push(s);
-      }
-    });
+  // Merge registered shortcuts with static ones, removing duplicates by ID
+  const merged = [...STATIC_SHORTCUTS];
+  
+  registeredShortcuts.forEach(s => {
+    // Avoid duplicates if IDs match
+    if (!merged.some(m => m.id === s.id)) {
+      merged.push(s);
+    }
+  });
 
-    setDisplayedShortcuts(merged);
-  }, [registeredShortcuts]);
+  const displayedShortcuts = merged;
 
   if (!isOpen) return null;
 

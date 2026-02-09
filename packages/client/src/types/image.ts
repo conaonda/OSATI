@@ -39,5 +39,6 @@ export interface Image {
   title: string;
   metadata: string | ImageMetadata; // Can be JSON string from DB or parsed object
   thumbnail_url?: string;
+  series_id?: string;
   created_at: string;
 }

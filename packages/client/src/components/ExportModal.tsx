@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { X, Download, FileJson, FileSpreadsheet, Image as ImageIcon, Loader2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -21,8 +21,12 @@ export function ExportModal({ isOpen, onClose, type = 'image', id, name }: Expor
   const { token } = useAuth();
   const queryClient = useQueryClient();
   const [loading, setLoading] = useState<ExportFormat | null>(null);
+  const isTriggering = useRef(false);
 
   const handleExport = async (format: ExportFormat) => {
+    if (isTriggering.current) return;
+    isTriggering.current = true;
+    
     setLoading(format);
     try {
       let url: string;
@@ -30,13 +34,9 @@ export function ExportModal({ isOpen, onClose, type = 'image', id, name }: Expor
       const resource = type === 'collection' ? 'collections' : 'images';
 
       if (format === 'geotiff') {
-        // Direct download - redirect to COG URL
-        // Note: Collections might not support direct COG download unless handled by backend as a zip or similar.
-        // Assuming individual image download for now or backend handles it.
         url = `${API_URL}/${resource}/${id}/download`;
         filename = `${name || `${type}_${id}`}.tif`;
       } else {
-        // Metadata export
         url = `${API_URL}/${resource}/${id}/export?format=${format}`;
         filename = `${name || `${type}_${id}`}.${format === 'geojson' ? 'geojson' : 'csv'}`;
       }
@@ -45,12 +45,10 @@ export function ExportModal({ isOpen, onClose, type = 'image', id, name }: Expor
         url += `${url.includes('?') ? '&' : '?'}token=${token}`;
       }
 
-      // For GeoTIFF, just open the URL (redirects to COG)
       if (format === 'geotiff') {
         window.open(url, '_blank');
         queryClient.invalidateQueries({ queryKey: ['download-history'] });
       } else {
-        // For metadata, fetch and download
         const response = await fetch(url);
         if (!response.ok) throw new Error('Export failed');
         
@@ -72,6 +70,9 @@ export function ExportModal({ isOpen, onClose, type = 'image', id, name }: Expor
       alert(t('export_failed') || 'Export failed. Please try again.');
     } finally {
       setLoading(null);
+      setTimeout(() => {
+        isTriggering.current = false;
+      }, 1000);
     }
   };
 
@@ -83,7 +84,6 @@ export function ExportModal({ isOpen, onClose, type = 'image', id, name }: Expor
         className="bg-white dark:bg-[#1a1a1a] border border-gray-200 dark:border-[#333] rounded-lg shadow-2xl w-full max-w-md"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
         <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-[#333]">
           <div className="flex items-center gap-2">
             <Download size={20} className="text-blue-400" />
@@ -97,13 +97,11 @@ export function ExportModal({ isOpen, onClose, type = 'image', id, name }: Expor
           </button>
         </div>
 
-        {/* Content */}
         <div className="p-4 space-y-3">
           <p className="text-gray-400 text-sm mb-4">
             {t('select_export_format') || 'Select the format you want to export:'}
           </p>
 
-          {/* GeoTIFF Option - Only for individual images */}
           {type === 'image' && (
             <button
               onClick={() => handleExport('geotiff')}
@@ -124,7 +122,6 @@ export function ExportModal({ isOpen, onClose, type = 'image', id, name }: Expor
             </button>
           )}
 
-          {/* GeoJSON Option */}
           <button
             onClick={() => handleExport('geojson')}
             disabled={loading !== null}
@@ -143,7 +140,6 @@ export function ExportModal({ isOpen, onClose, type = 'image', id, name }: Expor
               </div>
           </button>
 
-          {/* CSV Option */}
           <button
             onClick={() => handleExport('csv')}
             disabled={loading !== null}
@@ -163,7 +159,6 @@ export function ExportModal({ isOpen, onClose, type = 'image', id, name }: Expor
           </button>
         </div>
 
-        {/* Footer */}
         <div className="p-4 border-t border-gray-200 dark:border-[#333]">
           <button
             onClick={onClose}
@@ -174,8 +169,8 @@ export function ExportModal({ isOpen, onClose, type = 'image', id, name }: Expor
         </div>
       </div>
 
-      {/* Backdrop click handler */}
       <div className="absolute inset-0 -z-10" onClick={onClose} />
     </div>
   );
 }
+

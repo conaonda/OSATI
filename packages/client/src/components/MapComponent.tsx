@@ -51,8 +51,8 @@ interface MapProps {
     max: number;
     bands: number[]; // [R, G, B]
   };
-  onSelectImage?: (url: string) => void;
-  analysisMode?: 'none' | 'ndvi' | 'swipe';
+  onSelectImage?: (url: string, id: number) => void;
+  analysisMode?: 'none' | 'ndvi' | 'swipe' | 'difference';
   cogUrlCompare?: string | null;
   onRefreshAnnotations?: () => void;
   annotationRefreshKey?: number;
@@ -72,6 +72,7 @@ export function MapComponent({
   const { t } = useTranslation();
   const { token } = useAuth();
   const mapRef = useRef<HTMLDivElement>(null);
+  const [map, setMap] = useState<Map | null>(null);
   const mapInstance = useRef<Map | null>(null);
   const layerRef = useRef<TileLayer | null>(null);
   const compareLayerRef = useRef<TileLayer | null>(null);
@@ -92,6 +93,15 @@ export function MapComponent({
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [swipePosition, setSwipePosition] = useState(0.5);
+  const [prevCogUrl, setPrevCogUrl] = useState<string | null>(null);
+
+  if (cogUrl !== prevCogUrl) {
+    setPrevCogUrl(cogUrl);
+    if (cogUrl) {
+      setIsLoading(true);
+      setErrorMsg(null);
+    }
+  }
 
   const swipeRef = useRef(swipePosition);
   useEffect(() => {
@@ -241,6 +251,7 @@ export function MapComponent({
     });
 
     mapInstance.current = map;
+    setMap(map);
 
     // Click Interaction
     map.on('click', (e) => {
@@ -265,14 +276,16 @@ export function MapComponent({
         // It's a single feature (footprint or single cluster item)
         const actualFeature = features ? features[0] : feature;
         const url = actualFeature.get('imageUrl');
+        const id = actualFeature.get('id');
         if (url && onSelectImage) {
-          onSelectImage(url);
+          onSelectImage(url, id);
         }
+
       }
     });
 
     return () => map.setTarget(undefined);
-  }, []);
+  }, [onSelectImage]);
 
   // Fetch Footprints
   useEffect(() => {
@@ -285,9 +298,17 @@ export function MapComponent({
         vectorSourceRef.current.clear();
 
         const features = data
-          .filter((img: any) => img.metadata && JSON.parse(img.metadata).geometry)
+          .filter((img: any) => {
+            if (!img.metadata) return false;
+            try {
+              const meta = typeof img.metadata === 'string' ? JSON.parse(img.metadata) : img.metadata;
+              return !!meta.geometry;
+            } catch {
+              return false;
+            }
+          })
           .map((img: any) => {
-            const metadata = JSON.parse(img.metadata);
+            const metadata = typeof img.metadata === 'string' ? JSON.parse(img.metadata) : img.metadata;
             const feature = new GeoJSON().readFeature(metadata.geometry, {
               featureProjection: 'EPSG:3857', // Project to Web Mercator
               dataProjection: 'EPSG:4326'   // Input is WGS84
@@ -398,22 +419,19 @@ export function MapComponent({
         return;
     }
 
-    setIsLoading(true);
-    setErrorMsg(null);
-
     // Remove existing COG layer
     if (layerRef.current) {
       mapInstance.current.removeLayer(layerRef.current);
     }
 
     // Determine sources based on analysis mode
-    // For NDVI, we need Band 4 (Red) and Band 8 (NIR)
-    // For now, we assume the provided cogUrl is a multi-band COG
-    // In a real scenario, we might fetch specific bands if they are separate files
+    const sources = [{ url: cogUrl }];
+    if (analysisMode === 'difference' && cogUrlCompare) {
+      sources.push({ url: cogUrlCompare });
+    }
+
     const source = new GeoTIFF({
-      sources: [{ 
-        url: cogUrl,
-      }],
+      sources: sources as any,
       normalize: true
     });
 
@@ -473,7 +491,7 @@ export function MapComponent({
       source.un('change', handleSourceChange);
     };
 
-  }, [cogUrl, t]);
+  }, [cogUrl, t, analysisMode, cogUrlCompare]);
 
   // Handle Comparison Layer (Swipe)
   useEffect(() => {
@@ -567,20 +585,34 @@ export function MapComponent({
     let style;
     if (analysisMode === 'ndvi') {
       // NDVI = (NIR - Red) / (NIR + Red)
-      // Standard 4-band COG (R, G, B, NIR) or (B, G, R, NIR)
-      // If B,G,R,N -> Red=3, NIR=4
+      // Standard 4-band COG (R, G, B, NIR)
+      // Red=1, NIR=4
       style = {
         color: [
           'interpolate',
           ['linear'],
           ['/', 
-            ['-', ['band', 4], ['band', 3]], 
-            ['+', ['band', 4], ['band', 3]]
+            ['-', ['band', 4], ['band', 1]], 
+            ['+', ['band', 4], ['band', 1]]
           ],
           -1, [0, 0, 255, 1],    // Blue
           0, [0, 255, 255, 1],   // Cyan
           0.3, [255, 255, 0, 1], // Yellow
           1, [0, 255, 0, 1]      // Green
+        ]
+      };
+    } else if (analysisMode === 'difference' && cogUrlCompare) {
+      // Difference Analysis: Img2 - Img1
+      // Assuming both are 4-band: Img1(1-4), Img2(5-8)
+      // We'll compare NIR bands (4 and 8)
+      style = {
+        color: [
+          'interpolate',
+          ['linear'],
+          ['-', ['band', 8], ['band', 4]],
+          -0.5, [255, 0, 0, 1],   // Sharp decrease: Red
+          0, [255, 255, 255, 0],  // No change: Transparent
+          0.5, [0, 255, 0, 1]     // Sharp increase: Green
         ]
       };
     } else {
@@ -596,7 +628,7 @@ export function MapComponent({
     }
     
     layerRef.current.setStyle(style);
-  }, [vizParams, cogUrl, analysisMode]);
+  }, [vizParams, cogUrl, analysisMode, cogUrlCompare]);
 
 
   return (
@@ -659,7 +691,7 @@ export function MapComponent({
         </div>
       </div>
       <DrawControl 
-        map={mapInstance.current} 
+        map={map} 
         active={drawing} 
         onDrawEnd={(geom) => {
           console.log('AOI Drawn:', geom);

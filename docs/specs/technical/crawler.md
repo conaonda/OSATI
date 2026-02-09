@@ -1,6 +1,6 @@
 # 크롤러 시스템 (Crawler System)
 
-> **버전**: 0.3.0  
+> **버전**: 0.10.0  
 > **위치**: `packages/crawler/src/index.ts`, `packages/crawler/src/config.ts`  
 > **의존성**: `node-cron`
 

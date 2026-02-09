@@ -1,6 +1,6 @@
 # 인증 시스템 (Authentication System)
 
-> **버전**: 0.2.0  
+> **버전**: 0.10.0  
 > **위치**: `packages/server/src/auth.ts`  
 > **의존성**: `@elysiajs/jwt`, `bun:crypto`
 
@@ -206,6 +206,16 @@ const payload = await jwt.verify(token);
 if (!payload) {
   // 401 Invalid token
 }
+```
+
+### 쿼리 파라미터 인증 (v0.9 도입)
+
+GeoTIFF 다운로드와 같이 HTTP 헤더를 보낼 수 없는 상황을 위해 URL 쿼리 파라미터를 통한 인증을 지원합니다:
+
+```typescript
+// GET /images/:id/download?token=...
+const token = query.token;
+const payload = await jwt.verify(token);
 ```
 
 ## 클라이언트 통합

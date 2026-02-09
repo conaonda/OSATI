@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { ArrowLeft, Globe, Download } from 'lucide-react';
@@ -60,7 +60,7 @@ export function PublicCollection() {
     return params;
   };
 
-  const fetchItems = async (filterParams: FilterState) => {
+  const fetchItems = useCallback(async (filterParams: FilterState) => {
     try {
       const params = getQueryParams(filterParams);
       const res = await fetch(`${API_URL}/collections/${id}/items?${params.toString()}`);
@@ -70,7 +70,7 @@ export function PublicCollection() {
     } catch (err) {
       console.error(err);
     }
-  };
+  }, [id]);
 
   useEffect(() => {
     // Fetch collection details
@@ -91,7 +91,7 @@ export function PublicCollection() {
     if (Array.from(searchParams.keys()).length === 0) {
       fetchItems({});
     }
-  }, [id]);
+  }, [id, searchParams, fetchItems]);
 
   const handleFilterSearch = (newFilters: FilterState) => {
     setFilters(newFilters);

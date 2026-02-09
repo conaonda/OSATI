@@ -14,6 +14,7 @@ import { PublicCollection } from './pages/PublicCollection';
 function Home() {
   const { t } = useTranslation();
   const [cogUrl, setCogUrl] = useState<string | null>(null);
+  const [activeImageId, setActiveImageId] = useState<number | undefined>(undefined);
   const [vizParams, setVizParams] = useState({
     min: 0,
     max: 255, 
@@ -21,11 +22,11 @@ function Home() {
   });
 
   // Analysis States
-  const [analysisMode, setAnalysisMode] = useState<'none' | 'ndvi' | 'swipe'>('none');
+  const [analysisMode, setAnalysisMode] = useState<'none' | 'ndvi' | 'swipe' | 'difference'>('none');
   const [cogUrlCompare, setCogUrlCompare] = useState<string | null>(null);
   
   // Refresh trigger for annotations
-  const [annotationRefreshKey, setAnnotationRefreshKey] = useState(0);
+  const [, setAnnotationRefreshKey] = useState(0);
   const refreshAnnotations = () => setAnnotationRefreshKey(prev => prev + 1);
 
   return (
@@ -33,7 +34,11 @@ function Home() {
       <Sidebar 
         vizParams={vizParams} 
         setVizParams={setVizParams} 
-        onSelectImage={setCogUrl}
+        onSelectImage={(url, id) => {
+          setCogUrl(url);
+          setActiveImageId(id);
+        }}
+        activeImageId={activeImageId}
         analysisMode={analysisMode}
         setAnalysisMode={setAnalysisMode}
         cogUrlCompare={cogUrlCompare}
@@ -44,11 +49,13 @@ function Home() {
         <MapComponent 
           cogUrl={cogUrl} 
           vizParams={vizParams}
-          onSelectImage={setCogUrl}
+          onSelectImage={(url, id) => {
+            setCogUrl(url);
+            setActiveImageId(id);
+          }}
           analysisMode={analysisMode}
           cogUrlCompare={cogUrlCompare}
           onRefreshAnnotations={refreshAnnotations}
-          annotationRefreshKey={annotationRefreshKey}
         />
         {!cogUrl && (
           <div className="absolute top-5 left-1/2 -translate-x-1/2 bg-black/70 px-4 py-2 rounded-full text-white pointer-events-none z-10">

@@ -21,11 +21,63 @@ const checkAuth = async (jwt: any, headers: any, query?: any) => {
   return payload;
 };
 
+/**
+ * Identify series_id based on metadata (e.g. Sentinel-2 MGRS tile)
+ */
+export function computeSeriesId(metadata: any): string | null {
+  if (!metadata) return null;
+
+  // Sentinel-2 MGRS Tile
+  const mgrs = metadata['s2:mgrs_tile'] || 
+               (metadata['mgrs:utm_zone'] && metadata['mgrs:latitude_band'] && metadata['mgrs:grid_square'] ? 
+                `${metadata['mgrs:utm_zone']}${metadata['mgrs:latitude_band']}${metadata['mgrs:grid_square']}` : null);
+  if (mgrs) return `mgrs:${mgrs}`;
+
+  // Landsat Path/Row
+  if (metadata['landsat:wrs_path'] && metadata['landsat:wrs_row']) {
+    return `wrs:${metadata['landsat:wrs_path']}_${metadata['landsat:wrs_row']}`;
+  }
+
+  return null;
+}
+
 export const images = new Elysia({ prefix: '/images' })
   .use(jwt({
     name: 'jwt',
     secret: process.env.JWT_SECRET || 'dev_secret_do_not_use_in_prod'
   }))
+  // POST /images/rebuild-series - 전체 이미지의 series_id 재계산
+  .post('/rebuild-series', async ({ jwt, headers, set, query }) => {
+    const user = await checkAuth(jwt, headers, query);
+    // Only allow for authenticated users (simple check for now)
+    if (!user) {
+      set.status = 401;
+      return { error: 'Unauthorized' };
+    }
+
+    const images = DB.query("SELECT id, metadata FROM images").all() as any[];
+    let count = 0;
+    
+    for (const image of images) {
+      const metadata = typeof image.metadata === 'string' ? JSON.parse(image.metadata) : image.metadata;
+      const seriesId = computeSeriesId(metadata);
+      
+      if (seriesId) {
+        DB.query("UPDATE images SET series_id = $seriesId WHERE id = $id").run({
+          $seriesId: seriesId,
+          $id: image.id
+        });
+        count++;
+      }
+    }
+    
+    return { success: true, updated: count };
+  }, {
+    query: t.Object({
+      token: t.Optional(t.String())
+    })
+  })
+
   // GET /images/sources - 사용 가능한 데이터 소스 목록
 
   .get('/sources', () => {
@@ -74,6 +126,7 @@ export const images = new Elysia({ prefix: '/images' })
     const endDate = query.end_date;
     const maxCloudCover = query.max_cloud_cover !== undefined ? Number(query.max_cloud_cover) : undefined;
     const source = query.source;
+    const seriesId = query.series_id;
     const includeInvalid = query.include_invalid === 'true';
     const sortBy = query.sort_by || 'created_at';
     const sortOrder = query.sort_order || 'desc';
@@ -116,8 +169,14 @@ export const images = new Elysia({ prefix: '/images' })
         sql += ` AND json_extract(metadata, '$.sourceId') IN (${placeholders})`;
         sources.forEach((s, i) => {
           params[`$source${i}`] = s;
-        });
+      });
       }
+    }
+    
+    // 시리즈 필터
+    if (seriesId) {
+      sql += ` AND series_id = $series_id`;
+      params.$series_id = seriesId;
     }
     
     // 정렬
@@ -147,6 +206,7 @@ export const images = new Elysia({ prefix: '/images' })
       end_date: t.Optional(t.String()),
       max_cloud_cover: t.Optional(t.Numeric()),
       source: t.Optional(t.String()),
+      series_id: t.Optional(t.String()),
       include_invalid: t.Optional(t.String()),
       sort_by: t.Optional(t.String()),
       sort_order: t.Optional(t.String())
@@ -174,25 +234,26 @@ export const images = new Elysia({ prefix: '/images' })
       return { error: 'Image not found' };
     }
 
-    // 기록 다운로드 이력 (최근 10초 내 중복 기록 방지)
+    // 기록 다운로드 이력 (최근 10초 내 중복 기록 방지 - Transactional check)
     const user = await checkAuth(jwt, headers, query);
     if (user) {
       try {
+        DB.transaction(() => {
+          const recent = DB.query(`
+            SELECT id FROM download_history 
+            WHERE user_id = $userId AND image_id = $imageId 
+            AND downloaded_at > datetime('now', '-10 seconds')
+          `).get({ $userId: user.id, $imageId: params.id });
 
-        const recent = DB.query(`
-          SELECT id FROM download_history 
-          WHERE user_id = $userId AND image_id = $imageId 
-          AND downloaded_at > datetime('now', '-10 seconds')
-        `).get({ $userId: user.id, $imageId: params.id });
-
-        if (!recent) {
-          DB.query(`
-            INSERT INTO download_history (user_id, image_id) 
-            VALUES ($userId, $imageId)
-          `).run({ $userId: user.id, $imageId: params.id });
-        }
+          if (!recent) {
+            DB.query(`
+              INSERT INTO download_history (user_id, image_id) 
+              VALUES ($userId, $imageId)
+            `).run({ $userId: user.id, $imageId: params.id });
+          }
+        })();
       } catch (error) {
-        console.error('Failed to record download history:', error);
+        console.error('Failed to record export history:', error);
       }
     }
 
@@ -216,23 +277,19 @@ export const images = new Elysia({ prefix: '/images' })
       return { error: 'Image not found' };
     }
 
-    // 기록 다운로드 이력 (최근 10초 내 중복 기록 방지)
+    // 기록 다운로드 이력 (최근 10초 내 중복 기록 방지 - Atomic check)
     const user = await checkAuth(jwt, headers, query);
     if (user) {
       try {
-
-        const recent = DB.query(`
-          SELECT id FROM download_history 
-          WHERE user_id = $userId AND image_id = $imageId 
-          AND downloaded_at > datetime('now', '-10 seconds')
-        `).get({ $userId: user.id, $imageId: params.id });
-
-        if (!recent) {
-          DB.query(`
-            INSERT INTO download_history (user_id, image_id) 
-            VALUES ($userId, $imageId)
-          `).run({ $userId: user.id, $imageId: params.id });
-        }
+        DB.query(`
+          INSERT INTO download_history (user_id, image_id)
+          SELECT $userId, $imageId
+          WHERE NOT EXISTS (
+            SELECT 1 FROM download_history 
+            WHERE user_id = $userId AND image_id = $imageId 
+            AND downloaded_at > datetime('now', '-10 seconds')
+          )
+        `).run({ $userId: user.id, $imageId: params.id });
       } catch (error) {
         console.error('Failed to record export history:', error);
       }
@@ -325,15 +382,18 @@ export const images = new Elysia({ prefix: '/images' })
     }
 
     try {
+      const seriesId = computeSeriesId(metadata);
+      
       DB.query(`
-        INSERT INTO images (url, type, title, metadata, thumbnail_url) 
-        VALUES ($url, $type, $title, $metadata, $thumbnail_url)
+        INSERT INTO images (url, type, title, metadata, thumbnail_url, series_id) 
+        VALUES ($url, $type, $title, $metadata, $thumbnail_url, $series_id)
       `).run({ 
         $url: url, 
         $type: type, 
         $title: title || 'Untitled',
         $metadata: metadata ? JSON.stringify(metadata) : null,
-        $thumbnail_url: thumbnail_url || null
+        $thumbnail_url: thumbnail_url || null,
+        $series_id: seriesId
       });
       
       return { success: true };

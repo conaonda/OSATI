@@ -1,6 +1,6 @@
 # 데이터베이스 스키마 (Database Schema)
 
-> **버전**: 0.2.0  
+> **버전**: 0.10.0  
 > **위치**: `packages/server/src/db.ts`  
 > **DBMS**: SQLite (Bun native)
 
@@ -74,13 +74,55 @@ db.query('PRAGMA journal_mode = WAL;').run();
                     │ url (UNIQUE)     │
                     │ type             │
                     │ title            │
-                    │ metadata (JSON)  │
-                    │ thumbnail_url    │
-                    │ added_by         │
-                    │ created_at       │
-                    │ last_validated_at│
-                    └──────────────────┘
+│ metadata (JSON)  │
+│ thumbnail_url    │
+│ added_by         │
+│ series_id (TEXT) │
+│ created_at       │
+│ last_validated_at│
+└──────────────────┘
 ```
+
+### 6. annotations (주석)
+
+사용자가 지도 위에 그린 주석 및 라벨 정보를 저장합니다.
+
+```sql
+CREATE TABLE IF NOT EXISTS annotations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id TEXT NOT NULL,
+  geometry JSON NOT NULL,
+  properties JSON,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY(user_id) REFERENCES users(id)
+)
+```
+
+| 컬럼 | 타입 | 제약조건 | 설명 |
+|------|------|----------|------|
+| `id` | INTEGER | PK, AUTOINCREMENT | 주석 고유 ID |
+| `user_id` | TEXT | NOT NULL, FK | 소유 사용자 ID |
+| `geometry` | JSON | NOT NULL | GeoJSON 형식의 지오메트리 |
+| `properties` | JSON | - | 라벨(`label`), 색상 등 추가 속성 |
+| `created_at` | DATETIME | DEFAULT ... | 생성 시각 |
+| `updated_at` | DATETIME | DEFAULT ... | 최종 수정 시각 |
+
+### 7. download_history (다운로드 이력)
+
+사용자의 영상 다운로드 및 내보내기 활동을 기록합니다.
+
+```sql
+CREATE TABLE IF NOT EXISTS download_history (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id TEXT NOT NULL,
+  image_id INTEGER NOT NULL,
+  downloaded_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY(user_id) REFERENCES users(id),
+  FOREIGN KEY(image_id) REFERENCES images(id)
+)
+```
+
 
 ## 테이블 상세
 
@@ -139,6 +181,7 @@ CREATE TABLE IF NOT EXISTS images (
 | `metadata` | JSON | - | 추가 메타데이터 (geometry, bbox 등) |
 | `thumbnail_url` | TEXT | - | 썸네일 URL |
 | `added_by` | TEXT | - | 추가한 사용자/시스템 ID |
+| `series_id` | TEXT | - | 시계열 그룹화 ID (MGRS/WRS 기반) |
 | `created_at` | DATETIME | DEFAULT CURRENT_TIMESTAMP | 레코드 생성 시각 |
 | `last_validated_at` | DATETIME | - | 마지막 URL 유효성 검증 시각 |
 

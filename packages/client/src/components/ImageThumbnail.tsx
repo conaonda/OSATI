@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { ImageOff, Loader2, Eye } from 'lucide-react';
 // @ts-ignore
 import { LazyLoadImage } from 'react-lazy-load-image-component';
@@ -15,11 +15,13 @@ export function ImageThumbnail({ src, alt, className = '', onViewDetail }: Image
   const { t } = useTranslation();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [prevSrc, setPrevSrc] = useState(src);
 
-  useEffect(() => {
+  if (src !== prevSrc) {
+    setPrevSrc(src);
     setLoading(true);
     setError(false);
-  }, [src]);
+  }
 
   const renderContent = () => {
     if (!src || error) {

@@ -1,5 +1,6 @@
 import { Elysia, t } from 'elysia';
 import { jwt } from '@elysiajs/jwt';
+import 'jose';
 import { DB } from './db';
 import { randomUUID } from 'crypto';
 

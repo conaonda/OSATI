@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Layers, Image as ImageIcon, Plus, RefreshCw, LogIn, LogOut, FolderHeart, LayoutDashboard, Download, Sun, Moon, Activity } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -19,12 +19,13 @@ import { Image } from '../types/image';
 interface SidebarProps {
   vizParams: { min: number; max: number; bands: number[] };
   setVizParams: (params: any) => void;
-  onSelectImage: (url: string) => void;
+  onSelectImage: (url: string, id?: number) => void;
   analysisMode: AnalysisMode;
   setAnalysisMode: (mode: AnalysisMode) => void;
   cogUrlCompare: string | null;
   setCogUrlCompare: (url: string | null) => void;
   onRefreshAnnotations: () => void;
+  activeImageId?: number;
 }
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
@@ -37,7 +38,8 @@ export function Sidebar({
   setAnalysisMode,
   cogUrlCompare,
   setCogUrlCompare,
-  onRefreshAnnotations
+  onRefreshAnnotations,
+  activeImageId
 }: SidebarProps) {
 
   const { t } = useTranslation();
@@ -69,11 +71,7 @@ export function Sidebar({
     setIsModalOpen(true);
   };
 
-  useEffect(() => {
-    fetchImages();
-  }, [filters]);
-
-  const fetchImages = async () => {
+  const fetchImages = useCallback(async () => {
     setLoading(true);
     try {
       const queryParams = new URLSearchParams({ limit: '50' });
@@ -95,7 +93,11 @@ export function Sidebar({
     } finally {
       setLoading(false);
     }
-  };
+  }, [filters]);
+
+  useEffect(() => {
+    fetchImages();
+  }, [fetchImages]);
 
   const handleAddImage = async () => {
     if (!newUrl) return;
@@ -107,7 +109,7 @@ export function Sidebar({
       });
       setNewUrl('');
       fetchImages();
-    } catch (e) {
+    } catch {
       alert(t('add_image_fail'));
     }
   };
@@ -184,6 +186,7 @@ export function Sidebar({
             
             <AnnotationManager 
               onRefreshMap={onRefreshAnnotations} 
+              activeImageId={activeImageId}
             />
           </div>
         ) : activeTab === 'library' ? (
@@ -255,7 +258,7 @@ export function Sidebar({
                       >
                         <div 
                           className="group relative flex bg-white dark:bg-[#2a2a2a] rounded-md border border-gray-200 dark:border-[#333] overflow-hidden hover:border-blue-400 dark:hover:border-[#444] transition-all cursor-pointer shadow-sm dark:shadow-none"
-                          onClick={() => onSelectImage(img.url)}
+                          onClick={() => onSelectImage(img.url, img.id)}
                         >
                           <div className="w-20 h-20 flex-shrink-0 relative">
                             <ImageThumbnail 
@@ -268,9 +271,17 @@ export function Sidebar({
 
                           <div className="flex-1 p-2 min-w-0">
                             <div className="text-xs font-bold truncate text-gray-900 dark:text-white mb-1">{img.title || t('untitled')}</div>
-                            <div className="text-[10px] text-gray-500 dark:text-gray-400 truncate mb-1">
-                              {typeof img.metadata === 'string' ? JSON.parse(img.metadata).sourceName || img.url : (img.metadata as any).sourceName || img.url}
-                            </div>
+                             <div className="text-[10px] text-gray-500 dark:text-gray-400 truncate mb-1">
+                               {(() => {
+                                 if (!img.metadata) return img.url;
+                                 try {
+                                   const meta = typeof img.metadata === 'string' ? JSON.parse(img.metadata) : img.metadata;
+                                   return meta?.sourceName || img.url;
+                                 } catch {
+                                   return img.url;
+                                 }
+                               })()}
+                             </div>
                             <div className="text-[9px] text-gray-500 dark:text-gray-400 dark:text-gray-600 uppercase">
                               {new Date(img.created_at).toLocaleDateString()}
                             </div>

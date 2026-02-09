@@ -1,6 +1,6 @@
 # 지도 시각화 (Map Visualization)
 
-> **버전**: 0.3.0  
+> **버전**: 0.10.0  
 > **위치**: `packages/client/src/components/MapComponent.tsx`  
 > **의존성**: OpenLayers 9, ol-geotiff, proj4
 
@@ -171,17 +171,75 @@ const clusterLayer = new VectorLayer({
 
 ### 4. COG Layer (GeoTIFF)
 
-선택된 위성 이미지를 오버레이:
+선택된 위성 이미지를 WebGLTile 레이어로 오버레이합니다. GPU를 사용하여 실시간 스타일링을 수행합니다.
 
 ```typescript
 const source = new GeoTIFF({
-  sources: [{ url: cogUrl }]
+  sources: [{ url: cogUrl }],
+  normalize: true
 });
 
 const layer = new TileLayer({
   source: source,
-  zIndex: 100  // 최상위 표시
+  zIndex: 100
 });
+```
+
+### 5. Annotation Layer (Vector)
+
+사용자가 그린 주석과 라벨을 표시합니다:
+
+```typescript
+const annotationsLayer = new VectorLayer({
+  source: annotationsSource,
+  style: (feature) => new Style({
+    text: new Text({
+      text: feature.get('label'),
+      font: 'bold 14px sans-serif',
+      fill: new Fill({ color: '#fff' }),
+      stroke: new Stroke({ color: '#000', width: 3 })
+    })
+  })
+});
+```
+
+## 고급 분석 시각화 (v0.9/v0.10)
+
+### 1. 실시간 NDVI 분석
+GPU 가속을 이용해 Band 4(Red)와 Band 8(NIR)을 실시간 연산하여 시각화합니다.
+
+```typescript
+style = {
+  color: [
+    'interpolate', ['linear'],
+    ['/', ['-', ['band', 4], ['band', 1]], ['+', ['band', 4], ['band', 1]]],
+    -1, [0, 0, 255, 1], 0, [0, 255, 255, 1], 0.3, [255, 255, 0, 1], 1, [0, 255, 0, 1]
+  ]
+};
+```
+
+### 2. 시계열 Swipe 비교
+WebGL Scissor 테스트를 활용하여 두 레이어의 렌더링 영역을 제한합니다.
+
+```typescript
+layer.on('prerender', (event) => {
+  const gl = event.context;
+  gl.enable(gl.SCISSOR_TEST);
+  gl.scissor(0, 0, pixelPosition, height);
+});
+```
+
+### 3. 차분 분석 (Difference Mode)
+두 시점의 픽셀값 차이를 계산하여 변화가 심한 구역을 강조합니다.
+
+```typescript
+style = {
+  color: [
+    'interpolate', ['linear'],
+    ['-', ['band', 8], ['band', 4]], // Img2(NIR) - Img1(NIR)
+    -0.5, [255, 0, 0, 1], 0, [0, 0, 0, 0], 0.5, [0, 255, 0, 1]
+  ]
+};
 ```
 
 ## 시각화 파라미터

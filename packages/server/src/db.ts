@@ -1,6 +1,23 @@
 import { Database } from 'bun:sqlite';
+import path from 'path';
+import fs from 'fs';
 
-const DB_PATH = process.env.DB_PATH || 'osati.db';
+const DB_PATH_RAW = process.env.DB_PATH || 'osati.db';
+const DB_PATH = path.resolve(process.cwd(), DB_PATH_RAW);
+
+console.log('--------------------------------------------------');
+console.log(`📡 DATABASE CONFIGURATION`);
+console.log(`   - Raw Path:  ${DB_PATH_RAW}`);
+console.log(`   - Full Path: ${DB_PATH}`);
+
+if (fs.existsSync(DB_PATH)) {
+    const stats = fs.statSync(DB_PATH);
+    console.log(`   - Status:    FOUND (${(stats.size / 1024).toFixed(1)} KB)`);
+} else {
+    console.log(`   - Status:    NOT FOUND (Will create new)`);
+}
+console.log('--------------------------------------------------');
+
 const db = new Database(DB_PATH);
 
 // Enable WAL mode for better concurrency
@@ -32,6 +49,7 @@ export function initDB() {
       thumbnail_url TEXT,
       added_by TEXT,
       is_valid BOOLEAN DEFAULT 1,
+      series_id TEXT,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       last_validated_at DATETIME
     )
@@ -172,7 +190,21 @@ export function initDB() {
     console.error('Migration [v0.9] Failed (annotations):', error);
   }
   
-  console.log('Database Initialized.');
+  // v0.10.0: Add series_id to images
+  try {
+    const tableInfo = db.query("PRAGMA table_info(images)").all() as any[];
+    const hasSeriesId = tableInfo.some(col => col.name === 'series_id');
+    
+    if (!hasSeriesId) {
+      console.log('Migration [v0.10]: Adding series_id column to images table...');
+      db.run("ALTER TABLE images ADD COLUMN series_id TEXT");
+    }
+  } catch (error) {
+    console.error('Migration [v0.10] Failed (series_id):', error);
+  }
+  
+  const imageCount = db.query("SELECT count(*) as count FROM images").get() as { count: number };
+  console.log(`✅ Database Initialized. (Total Images: ${imageCount.count})`);
 
 }
 

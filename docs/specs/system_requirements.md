@@ -1,6 +1,7 @@
 # OSATI 시스템 현황 및 요구사항
 
-> **현재 버전**: 0.7.0  
+> **현재 버전**: 0.10.0  
+
 
 ## 시스템 개요
 
@@ -101,10 +102,13 @@ SQLite with WAL 모드를 사용합니다.
 | 테이블 | 설명 | 주요 필드 |
 |--------|------|-----------|
 | `users` | 사용자 정보 | id, email, password, name, country, language |
-| `images` | 위성 이미지 메타데이터 | url, type, title, metadata(JSON), thumbnail_url |
+| `images` | 위성 이미지 메타데이터 | url, type, title, metadata(JSON), thumbnail_url, series_id |
 | `collections` | 사용자 컬렉션 | user_id, name, is_public |
 | `collection_items` | 컬렉션-이미지 매핑 | collection_id, image_id |
 | `stars` | 즐겨찾기 | user_id, image_id |
+| `annotations` | 사용자 주석 | user_id, geometry, properties |
+| `download_history` | 다운로드 이력 | user_id, image_id |
+
 
 ### 5. API 서버 (Server)
 
@@ -129,19 +133,26 @@ React + Vite 기반 프론트엔드입니다.
 | 페이지/컴포넌트 | 설명 |
 |-----------------|------|
 | `MapComponent` | OpenLayers 기반 지도 시각화 |
-| `Sidebar` | 이미지 라이브러리, 시각화 설정 |
+| `Sidebar` | 이미지 라이브러리, 시각화/분석 설정 |
 | `Login` | 로그인/회원가입 페이지 |
 | `Collections` | 컬렉션 관리 |
-| `SearchFilters` | 검색 필터 |
-| `DrawControl` | AOI 드로잉 |
+| `SearchFilters` | 검색 필터 (단축키 `/` 연동) |
+| `DrawControl` | AOI 드로잉 및 주석 생성 |
+| `AnnotationManager` | 저장된 주석 목록 및 통계 |
+| `AnalysisTools` | NDVI, Swipe, 차분 분석 제어 |
+
 
 **기능**:
 - COG(Cloud Optimized GeoTIFF) 스트리밍 시각화
 - 이미지 footprint 클러스터링
 - 좌표계 자동 변환 (UTM → Web Mercator)
-- **배경지도 선택**: OSM, CartoDB Dark/Light, Terrain 전환
+- **배경지도 선택**: OSM, CartoDB Dark/Light, Terrain 전환 (선택 유지)
+- **성능 최적화**: 가상 스크롤링 적용 (1,000+ 아이템 대응)
+- **전역 단축키**: `?` (도움말), `/` (검색), `Esc` (닫기)
+- **테마 지원**: 전역 다크/라이트 모드 스위칭
 - 다국어 지원 (한국어/영어)
 - 반응형 UI
+
 
 ### 7. 대시보드 및 공유 (v0.6.0)
 
@@ -163,9 +174,23 @@ React + Vite 기반 프론트엔드입니다.
 | **메타데이터 내보내기** | 개별 이미지 또는 컬렉션 전체를 **GeoJSON**, **CSV** 형식으로 내보내기 |
 | **URL 동기화** | 지도 위치 및 필터 상태를 URL 파라미터로 유지/공유 |
 
+### 9. 전문가용 분석 및 시계열 (v0.10.0) (NEW)
+
+위성 데이터의 수치적 분석과 시간적 변화 추적 기능을 제공합니다.
+
+| 기능 | 설명 |
+|------|------|
+| **실시간 NDVI** | WebGL GPU 가속을 이용한 실시간 식생 지수 산출 |
+| **시계열 Swipe** | 두 시점 영상의 마우스 드래그 기반 좌우 비교 |
+| **차분 분석(Diff)** | 두 영상 간의 픽셀 변화량 시각화 |
+| **사용자 주석** | 지도 위 그리기를 통한 AOI 지정 및 라벨링 저장 |
+| **시계열 그룹화** | 동일 지역 영상 자동 묶음 (Time-Series Explorer) |
+| **AOI 통계** | 지정된 주석 영역 내 NDVI 평균, 면적 등 수치 산출 |
+
 ---
 
 ## API 엔드포인트 상세
+
 
 ### 인증 API (`/auth`)
 
@@ -203,11 +228,47 @@ Body: { url, type, title, metadata }
 Response: { id, url, ... }
 
 // 데이터 내보내기 (v0.7)
-GET /images/:id/export?format=geojson|csv
+GET /images/:id/export?format=geojson|csv&token=...
 Response: File Download
+
+// 시계열 그룹화 (v0.10)
+POST /images/rebuild-series
+Response: { success: true, updated: count }
+```
+
+### 주석 API (`/annotations`) (v0.9/v0.10)
+
+```typescript
+// 목록 조회
+GET /annotations
+Headers: { Authorization: "Bearer <token>" }
+
+// 주석 생성
+POST /annotations
+Body: { geometry, properties: { label, color } }
+
+// 주석 수정
+PUT /annotations/:id
+Body: { properties: { label, color } }
+
+// 주석 삭제
+DELETE /annotations/:id
+```
+
+### 통계 및 분석 API (`/stats`) (v0.10)
+
+```typescript
+// 요약 통계
+GET /stats/summary
+
+// AOI 수치 분석
+POST /stats/aoi
+Body: { image_id, geometry }
+Response: { ndvi_avg, cloud_cover, area_sqm, timestamp }
 ```
 
 ### 컬렉션 API (`/collections`)
+
 
 ```typescript
 // 목록 조회
@@ -252,21 +313,15 @@ GET /collections/:id/images?query=...
 
 ## 향후 개선 사항 (Roadmap)
 
-### v0.8: 사용자 경험 개선 (Next)
+### v1.0: 프로덕션 릴리스 (Next)
 
-- [ ] **Skeleton UI**: 데이터 로딩 시 골격 UI 적용
-- [ ] **에러 처리**: 상세 에러 메시지 및 재시도 로직 강화
-- [ ] **키보드 단축키**: 지도 제어 및 패널 전환 단축키
-- [ ] **다운로드 이력**: 사용자의 과거 다운로드 기록 관리
-- [ ] **성능 최적화**: 대량 풋프린트 렌더링 성능 개선
-
-### v0.9 ~ v1.0
-
-- [ ] **기본 분석 도구**: NDVI, 밴드 조합 시각화
-- [ ] **시계열 변화 분석**: 타임라인 뷰, 비교 뷰
+- [ ] **전체 기능 테스트**: 고충실도 페르소나 테스트 완성
+- [ ] **성능 벤치마크**: 로딩 시간, 메모리 사용량 측정
+- [ ] **보안 점검**: 인증, 인가, 입력 검증 강화
+- [ ] **사용자 문서**: 시작 가이드, FAQ, 튜토리얼 완비
 - [ ] **OAuth 통합**: Google/GitHub 소셜 로그인
-- [ ] **알림 시스템**: 관심 영역(AOI) 새 이미지 수집 알림
 - [ ] **공개 REST API**: 외부 연동을 위한 공식 API 오픈
+
 
 ---
 
@@ -274,7 +329,10 @@ GET /collections/:id/images?query=...
 
 | 버전 | 날짜 | 주요 변경 사항 |
 |------|------|---------------|
+| v0.10.0 | 2026-02-08 | 시계열 분석, 차분 모드, AOI 통계, 대시보드 리뉴얼 |
+| v0.9.0 | 2026-02-08 | 전문가용 UI, 다크 모드, Swipe 도구, 주석 시스템, 가상 스크롤 |
 | v0.7.0 | 2026-02-08 | 데이터 다운로드/내보내기, 컬렉션 검색, 배경지도 선택 |
+
 | v0.6.0 | 2025-02-07 | 수집 현황 대시보드, 공개 컬렉션 공유 |
 | v0.5.0 | 2025-02-07 | 이미지 상세 모달, 메타데이터 패널, URL 동기화 |
 | v0.4.0 | 2025-02-07 | 검색 필터 강화 (날짜, 구름량, 소스), 정렬 |

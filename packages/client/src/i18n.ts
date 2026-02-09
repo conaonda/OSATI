@@ -14,8 +14,8 @@ const resources = {
       "name": "Name",
       "country": "Country",
       "select_country": "Select Country",
-      "sign_in": "Sign In",
       "sign_up": "Sign Up",
+
       "have_account": "Already have an account? Login",
       "need_account": "Need an account? Register",
       "back_map": "Back to Map",
@@ -132,7 +132,16 @@ const resources = {
       "swipe": "Swipe Comparison",
       "ndvi": "NDVI Analysis",
       "compare_image": "Compare Image",
-      "select_mode": "Select Mode"
+      "select_mode": "Select Mode",
+      "difference_analysis": "Difference Analysis",
+      "related_time_series": "Related Time-Series",
+      "my_annotations": "My Annotations",
+      "no_annotations": "No annotations found",
+      "confirm_delete_annotation": "Are you sure you want to delete this annotation?",
+      "enter_new_label": "Enter new label:",
+      "select_image_for_analysis": "Please select an image on the map first.",
+      "rename": "Rename",
+      "analyze": "Analyze"
     }
   },
   ko: {
@@ -144,7 +153,6 @@ const resources = {
       "name": "이름",
       "country": "국가",
       "select_country": "국가 선택",
-      "sign_in": "로그인",
       "sign_up": "가입하기",
       "have_account": "이미 계정이 있으신가요? 로그인",
       "need_account": "계정이 없으신가요? 회원가입",
@@ -262,7 +270,16 @@ const resources = {
       "swipe": "스와이프 비교",
       "ndvi": "NDVI 식생 분석",
       "compare_image": "비교 영상",
-      "select_mode": "모드 선택"
+      "select_mode": "모드 선택",
+      "difference_analysis": "차분 분석 (Difference)",
+      "related_time_series": "연관 시계열 영상",
+      "my_annotations": "내 주석 목록",
+      "no_annotations": "저장된 주석이 없습니다",
+      "confirm_delete_annotation": "이 주석을 삭제하시겠습니까?",
+      "enter_new_label": "새 라벨을 입력하세요:",
+      "select_image_for_analysis": "먼저 지도에서 이미지를 선택해주세요.",
+      "rename": "이름 변경",
+      "analyze": "수치 분석"
     }
   }
 

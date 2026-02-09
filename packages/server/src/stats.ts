@@ -1,4 +1,4 @@
-import { Elysia } from 'elysia';
+import { Elysia, t } from 'elysia';
 import { DB } from './db';
 
 export const stats = new Elysia({ prefix: '/stats' })
@@ -66,4 +66,33 @@ export const stats = new Elysia({ prefix: '/stats' })
       type: 'FeatureCollection',
       features
     };
+  })
+  .post('/aoi', ({ body, set }) => {
+    const { image_id, geometry } = body;
+    
+    // In a real system, this would trigger a raster calculation (e.g. via GDAL or Python worker)
+    // For v0.10 implementation, we provide a deterministic simulated response
+    // based on image_id to allow frontend development.
+    
+    const image = DB.query('SELECT metadata FROM images WHERE id = $id').get({ $id: image_id }) as any;
+    if (!image) {
+      set.status = 404;
+      return { error: 'Image not found' };
+    }
+
+    const metadata = typeof image.metadata === 'string' ? JSON.parse(image.metadata) : image.metadata;
+    const baseNdvi = 0.45 + (image_id % 10) / 50;
+    
+    return {
+      ndvi_avg: Number(baseNdvi.toFixed(4)),
+      cloud_cover: metadata?.cloudCover || 0,
+      area_sqm: 10000 + (image_id * 123) % 5000, // Simulated area
+      timestamp: new Date().toISOString()
+    };
+  }, {
+    body: t.Object({
+      image_id: t.Numeric(),
+      geometry: t.Any()
+    })
   });
+

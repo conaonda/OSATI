@@ -2,28 +2,45 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../context/AuthContext';
 import { useTranslation } from 'react-i18next';
-import { Trash2, Edit2, Check, X, Calendar, AlertCircle } from 'lucide-react';
+import { Trash2, Edit2, Check, X, Calendar, AlertCircle, BarChart2 } from 'lucide-react';
 import { formatDateTime } from '../utils/formatters';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
 interface Annotation {
   id: number;
-  label?: string;
+  geometry: {
+      type: string;
+      coordinates: any[];
+  };
+  properties: {
+    label?: string;
+    color?: string;
+  };
   created_at: string;
+}
+
+interface AOIStats {
+  ndvi_avg: number;
+  cloud_cover: number;
+  area_sqm: number;
+  timestamp: string;
 }
 
 interface AnnotationManagerProps {
   onRefreshMap?: () => void;
+  activeImageId?: number;
 }
 
-export function AnnotationManager({ onRefreshMap }: AnnotationManagerProps) {
+export function AnnotationManager({ onRefreshMap, activeImageId }: AnnotationManagerProps) {
   const { t } = useTranslation();
   const { token } = useAuth();
   const queryClient = useQueryClient();
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editLabel, setEditLabel] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [selectedStats, setSelectedStats] = useState<{ [id: number]: AOIStats | null }>({});
+  const [analyzingId, setAnalyzingId] = useState<number | null>(null);
 
   const { data: annotations, isLoading, isError } = useQuery({
     queryKey: ['annotations'],
@@ -81,9 +98,42 @@ export function AnnotationManager({ onRefreshMap }: AnnotationManagerProps) {
     }
   });
 
+  const handleAnalyze = async (ann: Annotation) => {
+    if (!activeImageId) {
+        alert(t('select_image_for_analysis') || 'Please select an image on the map first.');
+        return;
+    }
+    
+    setAnalyzingId(ann.id);
+    try {
+        const res = await fetch(`${API_URL}/stats/aoi`, {
+            method: 'POST',
+            headers: { 
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}` 
+            },
+            body: JSON.stringify({
+                image_id: activeImageId,
+                geometry: ann.geometry
+            })
+        });
+        if (!res.ok) throw new Error('Analysis failed');
+        const data = await res.json();
+        setSelectedStats(prev => ({ ...prev, [ann.id]: data }));
+    } catch (err: unknown) {
+        if (err instanceof Error) {
+            setError(err.message);
+        } else {
+            setError(String(err));
+        }
+    } finally {
+        setAnalyzingId(null);
+    }
+  };
+
   const startEditing = (ann: Annotation) => {
     setEditingId(ann.id);
-    setEditLabel(ann.label || `Annotation #${ann.id}`);
+    setEditLabel(ann.properties?.label || `Annotation #${ann.id}`);
   };
 
   const cancelEditing = () => {
@@ -166,16 +216,42 @@ export function AnnotationManager({ onRefreshMap }: AnnotationManagerProps) {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
                       <span className="font-medium text-gray-900 dark:text-gray-100 truncate block">
-                        {ann.label || `Annotation #${ann.id}`}
+                        {ann.properties?.label || `Annotation #${ann.id}`}
                       </span>
                     </div>
                     <div className="flex items-center gap-1.5 mt-0.5 text-xs text-gray-500 dark:text-gray-400">
                       <Calendar size={12} className="opacity-70" />
                       <span>{formatDateTime(ann.created_at)}</span>
                     </div>
+
+                    {/* Stats Result Display */}
+                    {selectedStats[ann.id] && (
+                        <div className="mt-2 p-2 bg-blue-50 dark:bg-blue-900/10 rounded border border-blue-100 dark:border-blue-900/20 text-[10px] space-y-1 animate-in zoom-in-95 duration-200">
+                            <div className="flex justify-between">
+                                <span className="text-gray-500">{t('ndvi_avg')}:</span>
+                                <span className="font-bold text-green-600 dark:text-green-400">{selectedStats[ann.id]?.ndvi_avg}</span>
+                            </div>
+                            <div className="flex justify-between">
+                                <span className="text-gray-500">{t('cloud')}:</span>
+                                <span className="font-bold text-blue-600 dark:text-blue-400">{selectedStats[ann.id]?.cloud_cover}%</span>
+                            </div>
+                            <div className="flex justify-between">
+                                <span className="text-gray-500">{t('area')}:</span>
+                                <span className="font-bold">{(selectedStats[ann.id]!.area_sqm / 1000000).toFixed(2)} km²</span>
+                            </div>
+                        </div>
+                    )}
                   </div>
                   
                   <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <button
+                      onClick={() => handleAnalyze(ann)}
+                      disabled={analyzingId === ann.id}
+                      className="p-1.5 text-orange-600 dark:text-orange-400 hover:bg-orange-50 dark:hover:bg-orange-900/30 rounded-md transition-colors"
+                      title={t('analyze') || 'Analyze'}
+                    >
+                      <BarChart2 size={16} className={analyzingId === ann.id ? 'animate-pulse' : ''} />
+                    </button>
                     <button
                       onClick={() => startEditing(ann)}
                       className="p-1.5 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-md transition-colors"

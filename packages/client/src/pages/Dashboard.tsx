@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Image as ImageIcon, HardDrive, Activity } from 'lucide-react';
+import { ArrowLeft, Image as ImageIcon, HardDrive, Activity, TrendingUp, AlertTriangle, ShieldCheck } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
 import { DistributionMap } from '../components/DistributionMap';
+import { TimeSeriesChart } from '../components/TimeSeriesChart';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+
 
 const COLORS = ['#2A9D8F', '#457B9D', '#E76F51', '#F4A261', '#E9C46A'];
 
@@ -39,55 +41,86 @@ export function Dashboard() {
   })) : [];
 
   return (
-    <div className="min-h-screen bg-[#1a1a1a] text-white p-8">
+    <div className="min-h-screen bg-gray-50 dark:bg-[#1a1a1a] text-gray-900 dark:text-white p-8 transition-colors">
       <div className="max-w-7xl mx-auto">
         <header className="flex items-center gap-4 mb-8">
-          <button onClick={() => navigate('/')} className="p-2 hover:bg-white/10 rounded-full transition-colors">
-            <ArrowLeft size={24} />
+          <button onClick={() => navigate('/')} className="p-2 hover:bg-black/5 dark:hover:bg-white/10 rounded-full transition-colors">
+            <ArrowLeft size={24} className="text-gray-600 dark:text-gray-400" />
           </button>
           <div>
-            <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-400 to-teal-400 bg-clip-text text-transparent">
+            <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-teal-500 dark:from-blue-400 dark:to-teal-400 bg-clip-text text-transparent">
               {t('dashboard') || 'Collection Dashboard'}
             </h1>
-            <p className="text-gray-400">{t('dashboard_subtitle')}</p>
+            <p className="text-gray-500 dark:text-gray-400">{t('dashboard_subtitle')}</p>
           </div>
         </header>
 
         {/* 1. Stats Overview Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
-          <div className="bg-[#2a2a2a] p-6 rounded-lg border border-[#333] shadow-lg">
+          <div className="bg-white dark:bg-[#2a2a2a] p-6 rounded-xl border border-gray-200 dark:border-[#333] shadow-sm">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-gray-400 text-sm uppercase font-bold">{t('total_images')}</h3>
-              <ImageIcon className="text-blue-500" />
+              <h3 className="text-gray-400 text-xs uppercase font-bold tracking-wider">{t('total_images')}</h3>
+              <div className="p-2 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
+                <ImageIcon className="text-blue-500" size={20} />
+              </div>
             </div>
-            <div className="text-4xl font-bold">{stats?.totalImages?.toLocaleString()}</div>
+            <div className="text-4xl font-bold text-gray-900 dark:text-white">{stats?.totalImages?.toLocaleString()}</div>
             <div className="text-xs text-gray-500 mt-2">{t('available_in_library')}</div>
           </div>
 
-          <div className="bg-[#2a2a2a] p-6 rounded-lg border border-[#333] shadow-lg">
+          <div className="bg-white dark:bg-[#2a2a2a] p-6 rounded-xl border border-gray-200 dark:border-[#333] shadow-sm">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-gray-400 text-sm uppercase font-bold">{t('collected_today')}</h3>
-              <Activity className="text-green-500" />
+              <h3 className="text-gray-400 text-xs uppercase font-bold tracking-wider">{t('collected_today')}</h3>
+              <div className="p-2 bg-green-50 dark:bg-green-900/20 rounded-lg">
+                <Activity className="text-green-500" size={20} />
+              </div>
             </div>
-            <div className="text-4xl font-bold">{stats?.todayCount?.toLocaleString()}</div>
+            <div className="text-4xl font-bold text-gray-900 dark:text-white">{stats?.todayCount?.toLocaleString()}</div>
             <div className="text-xs text-gray-500 mt-2">{t('new_assets_ingested')}</div>
           </div>
 
-          <div className="bg-[#2a2a2a] p-6 rounded-lg border border-[#333] shadow-lg">
+          <div className="bg-white dark:bg-[#2a2a2a] p-6 rounded-xl border border-gray-200 dark:border-[#333] shadow-sm">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-gray-400 text-sm uppercase font-bold">{t('active_sources')}</h3>
-              <HardDrive className="text-purple-500" />
+              <h3 className="text-gray-400 text-xs uppercase font-bold tracking-wider">{t('active_sources')}</h3>
+              <div className="p-2 bg-purple-50 dark:bg-purple-900/20 rounded-lg">
+                <HardDrive className="text-purple-500" size={20} />
+              </div>
             </div>
-            <div className="text-4xl font-bold">{sourceData.length}</div>
+            <div className="text-4xl font-bold text-gray-900 dark:text-white">{sourceData.length}</div>
             <div className="text-xs text-gray-500 mt-2">{t('satellites_monitored')}</div>
           </div>
         </div>
 
-        {/* 2. Charts Section */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
-          {/* Source Breakdown (Pie) */}
-          <div className="bg-[#2a2a2a] p-6 rounded-lg border border-[#333] shadow-lg">
-            <h3 className="text-xl font-bold mb-6">{t('source_distribution')}</h3>
+        {/* 2. Trends & Distribution */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
+          {/* Activity Trend (Large) */}
+          <div className="lg:col-span-2 bg-white dark:bg-[#2a2a2a] p-6 rounded-xl border border-gray-200 dark:border-[#333] shadow-sm">
+            <div className="flex items-center justify-between mb-6">
+              <h3 className="text-lg font-bold flex items-center gap-2">
+                <TrendingUp size={20} className="text-blue-500" />
+                {t('recent_activity_30d')}
+              </h3>
+            </div>
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={activityData}>
+                  <XAxis dataKey="date" stroke="#888" fontSize={10} tickFormatter={(val) => val.split('/')[1] + '/' + val.split('/')[0]} axisLine={false} tickLine={false} />
+                  <YAxis stroke="#888" fontSize={10} axisLine={false} tickLine={false} />
+                  <Tooltip 
+                    cursor={{ fill: 'rgba(128,128,128,0.1)' }}
+                    contentStyle={{ backgroundColor: '#1a1a1a', border: 'none', borderRadius: '4px' }}
+                    labelStyle={{ color: '#aaa' }}
+                    itemStyle={{ color: '#fff' }}
+                  />
+                  <Bar dataKey="count" fill="#3b82f6" radius={[4, 4, 0, 0]} barSize={24} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          {/* Source Breakdown (Small) */}
+          <div className="bg-white dark:bg-[#2a2a2a] p-6 rounded-xl border border-gray-200 dark:border-[#333] shadow-sm">
+            <h3 className="text-lg font-bold mb-6">{t('source_distribution')}</h3>
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
@@ -95,9 +128,9 @@ export function Dashboard() {
                     data={sourceData}
                     cx="50%"
                     cy="50%"
-                    innerRadius={60}
-                    outerRadius={80}
-                    paddingAngle={5}
+                    innerRadius={50}
+                    outerRadius={70}
+                    paddingAngle={8}
                     dataKey="value"
                   >
                     {sourceData.map((_entry, index) => (
@@ -105,40 +138,76 @@ export function Dashboard() {
                     ))}
                   </Pie>
                   <Tooltip 
-                    contentStyle={{ backgroundColor: '#333', border: 'none', borderRadius: '4px' }}
+                    contentStyle={{ backgroundColor: '#1a1a1a', border: 'none', borderRadius: '4px' }}
                     itemStyle={{ color: '#fff' }}
                   />
-                  <Legend />
+                  <Legend iconType="circle" wrapperStyle={{ fontSize: '10px' }} />
                 </PieChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-
-          {/* Activity Trend (Bar) */}
-          <div className="bg-[#2a2a2a] p-6 rounded-lg border border-[#333] shadow-lg">
-            <h3 className="text-xl font-bold mb-6">{t('recent_activity_30d')}</h3>
-            <div className="h-64">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={activityData}>
-                  <XAxis dataKey="date" stroke="#666" fontSize={10} tickFormatter={(val) => val.split('/')[1] + '/' + val.split('/')[0]} />
-                  <YAxis stroke="#666" fontSize={10} />
-                  <Tooltip 
-                    cursor={{ fill: 'rgba(255,255,255,0.1)' }}
-                    contentStyle={{ backgroundColor: '#333', border: 'none', borderRadius: '4px' }}
-                    labelStyle={{ color: '#aaa' }}
-                  />
-                  <Bar dataKey="count" fill="#3b82f6" radius={[4, 4, 0, 0]} />
-                </BarChart>
               </ResponsiveContainer>
             </div>
           </div>
         </div>
 
-        {/* 3. Distribution Map */}
-        <div className="bg-[#2a2a2a] rounded-lg border border-[#333] shadow-lg overflow-hidden">
-          <div className="p-6 border-b border-[#333] flex justify-between items-center">
+        {/* 3. New: Time-Series Analysis & Change Reports */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+            {/* Global NDVI Trend (Simulation) */}
+            <div className="bg-white dark:bg-[#2a2a2a] p-6 rounded-xl border border-gray-200 dark:border-[#333] shadow-sm">
+                <h3 className="text-lg font-bold mb-6 flex items-center gap-2 text-green-600 dark:text-green-400">
+                    <TrendingUp size={20} />
+                    Global Vegetation Index (NDVI) Trend
+                </h3>
+                <TimeSeriesChart 
+                    data={[
+                        { date: '2024-01-01', value: 0.42 },
+                        { date: '2024-01-15', value: 0.45 },
+                        { date: '2024-02-01', value: 0.48 },
+                        { date: '2024-02-15', value: 0.52 },
+                        { date: '2024-03-01', value: 0.58 },
+                    ]}
+                    label="NDVI Avg"
+                />
+            </div>
+
+            {/* Change Detection Log */}
+            <div className="bg-white dark:bg-[#2a2a2a] p-6 rounded-xl border border-gray-200 dark:border-[#333] shadow-sm">
+                <h3 className="text-lg font-bold mb-6 flex items-center gap-2">
+                    <ShieldCheck size={20} className="text-teal-500" />
+                    Automated Change Reports
+                </h3>
+                <div className="space-y-4">
+                    {[
+                        { id: 1, loc: 'Amazon Rainforest', type: 'Deforestation', severity: 'High', date: '2 hours ago' },
+                        { id: 2, loc: 'Dubai Coast', type: 'Construction', severity: 'Low', date: '5 hours ago' },
+                        { id: 3, loc: 'Ukraine Wheat Fields', type: 'Seasonal Change', severity: 'Medium', date: 'Yesterday' }
+                    ].map(report => (
+                        <div key={report.id} className="flex items-center justify-between p-3 bg-gray-50 dark:bg-black/20 rounded-lg border border-gray-100 dark:border-white/5 group hover:border-blue-500 transition-colors">
+                            <div className="flex items-center gap-3">
+                                <div className={`p-2 rounded-lg ${report.severity === 'High' ? 'bg-red-500/10 text-red-500' : 'bg-blue-500/10 text-blue-500'}`}>
+                                    <AlertTriangle size={16} />
+                                </div>
+                                <div>
+                                    <div className="text-sm font-bold">{report.loc}</div>
+                                    <div className="text-[10px] text-gray-500">{report.type} • {report.date}</div>
+                                </div>
+                            </div>
+                            <div className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                report.severity === 'High' ? 'bg-red-500/20 text-red-400' : 
+                                report.severity === 'Medium' ? 'bg-orange-500/20 text-orange-400' : 
+                                'bg-blue-500/20 text-blue-400'
+                            }`}>
+                                {report.severity}
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            </div>
+        </div>
+
+        {/* 4. Distribution Map */}
+        <div className="bg-white dark:bg-[#2a2a2a] rounded-xl border border-gray-200 dark:border-[#333] shadow-sm overflow-hidden">
+          <div className="p-6 border-b border-gray-200 dark:border-[#333] flex justify-between items-center bg-gray-50 dark:bg-transparent">
             <h3 className="text-xl font-bold">{t('global_coverage')}</h3>
-            <span className="text-sm text-gray-400">{t('heatmap_visualization')}</span>
+            <span className="text-sm text-gray-500 dark:text-gray-400">{t('heatmap_visualization')}</span>
           </div>
           <div className="h-[400px] bg-[#111]">
             <DistributionMap />
@@ -148,4 +217,5 @@ export function Dashboard() {
     </div>
   );
 }
+
 

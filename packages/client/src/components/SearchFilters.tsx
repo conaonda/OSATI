@@ -88,7 +88,7 @@ export function SearchFilters({ onSearch }: SearchFiltersProps) {
         setIsExpanded(true); // Open panel if advanced filters are active
       }
     }
-  }, []); // Run once on mount
+  }, [onSearch, searchParams]); // Run once on mount or when params change
 
   // 데이터 소스 목록 불러오기
   useEffect(() => {
