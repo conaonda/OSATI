@@ -157,7 +157,10 @@ const resources = {
       "never_used": "Never used",
       "api_docs": "API Documentation",
       "api_docs_intro": "Explore our public API via Swagger documentation.",
-      "view_swagger_docs": "View Swagger Docs"
+      "view_swagger_docs": "View Swagger Docs",
+      "spatial_filter": "Spatial Filter (AOI)",
+      "use_drawn_aoi": "Use Drawn AOI for Search",
+      "clear_aoi": "Clear AOI"
     }
   },
   ko: {
@@ -311,7 +314,10 @@ const resources = {
       "never_used": "사용 이력 없음",
       "api_docs": "API 문서",
       "api_docs_intro": "Swagger 문서를 통해 공개 API 엔드포인트를 확인하세요.",
-      "view_swagger_docs": "Swagger 문서 보기"
+      "view_swagger_docs": "Swagger 문서 보기",
+      "spatial_filter": "공간 필터 (AOI)",
+      "use_drawn_aoi": "그린 AOI로 검색",
+      "clear_aoi": "AOI 해제"
     }
   }
 

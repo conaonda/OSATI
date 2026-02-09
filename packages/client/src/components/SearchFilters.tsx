@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
-import { Search, Calendar, Cloud, Satellite, ArrowUpDown, ChevronDown, ChevronUp } from 'lucide-react';
+import { Search, Calendar, Cloud, Satellite, ArrowUpDown, ChevronDown, ChevronUp, MapPin, X } from 'lucide-react';
 import { useShortcuts } from '../context/ShortcutContext';
 
 
@@ -16,6 +16,8 @@ interface DataSource {
 
 interface SearchFiltersProps {
   onSearch: (filters: FilterState) => void;
+  bbox?: string; // 외부에서 전달받는 AOI bbox (minLon,minLat,maxLon,maxLat)
+  onClearBbox?: () => void; // bbox 해제 콜백
 }
 
 export interface FilterState {
@@ -25,12 +27,16 @@ export interface FilterState {
   sources?: string[];
   sortBy?: string;
   sortOrder?: string;
+  bbox?: string; // minLon,minLat,maxLon,maxLat
 }
 
-export function SearchFilters({ onSearch }: SearchFiltersProps) {
+export function SearchFilters({ onSearch, bbox, onClearBbox }: SearchFiltersProps) {
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const searchInputRef = useRef<HTMLInputElement>(null);
+
+  // AOI 적용 활성화 상태
+  const [useBbox, setUseBbox] = useState(false);
 
   const shortcuts = useMemo(() => [
     {
@@ -82,13 +88,20 @@ export function SearchFilters({ onSearch }: SearchFiltersProps) {
         cloudCover: searchParams.has('max_cloud_cover') ? Number(searchParams.get('max_cloud_cover')) : 100,
         sources: searchParams.get('source') ? searchParams.get('source')!.split(',') : undefined,
         sortBy: searchParams.get('sort_by') || 'datetime',
-        sortOrder: (searchParams.get('sort_order') as 'asc' | 'desc') || 'desc'
+        sortOrder: (searchParams.get('sort_order') as 'asc' | 'desc') || 'desc',
+        // URL에서 bbox 복원 (있으면)
+        bbox: searchParams.get('bbox') || undefined
       });
-      if (searchParams.has('start_date') || searchParams.has('max_cloud_cover') || searchParams.has('source')) {
+      if (searchParams.has('start_date') || searchParams.has('max_cloud_cover') || searchParams.has('source') || searchParams.has('bbox')) {
         setIsExpanded(true); // Open panel if advanced filters are active
       }
+      // URL에 bbox가 있으면 useBbox 활성화
+      if (searchParams.has('bbox')) {
+        setUseBbox(true);
+      }
     }
-  }, [onSearch, searchParams]); // Run once on mount or when params change
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []); // Run once on mount only
 
   // 데이터 소스 목록 불러오기
   useEffect(() => {
@@ -137,6 +150,8 @@ export function SearchFilters({ onSearch }: SearchFiltersProps) {
     if (selectedSources.length > 0) params.set('source', selectedSources.join(',')); else params.delete('source');
     params.set('sort_by', sortBy);
     params.set('sort_order', sortOrder);
+    // bbox도 URL에 저장 (공유/북마크 가능)
+    if (useBbox && bbox) params.set('bbox', bbox); else params.delete('bbox');
     
     setSearchParams(params);
 
@@ -146,7 +161,8 @@ export function SearchFilters({ onSearch }: SearchFiltersProps) {
       cloudCover,
       sources: selectedSources.length > 0 ? selectedSources : undefined,
       sortBy,
-      sortOrder
+      sortOrder,
+      bbox: useBbox && bbox ? bbox : undefined
     });
   };
 
@@ -157,6 +173,8 @@ export function SearchFilters({ onSearch }: SearchFiltersProps) {
     setSelectedSources([]);
     setSortBy('datetime');
     setSortOrder('desc');
+    setUseBbox(false);
+    if (onClearBbox) onClearBbox();
     setSearchParams({}); // Clear URL params
     onSearch({});
   };
@@ -207,6 +225,46 @@ export function SearchFilters({ onSearch }: SearchFiltersProps) {
 
       {isExpanded && (
         <div className="space-y-4 mt-4 animate-in slide-in-from-top-2 duration-200">
+          {/* Spatial Filter (AOI) */}
+          {bbox && (
+            <div>
+              <label className="flex items-center gap-2 text-xs font-bold text-gray-500 dark:text-gray-400 mb-2">
+                <MapPin size={14} /> {t('spatial_filter')}
+              </label>
+              <div className={`flex items-center gap-2 p-2 rounded border transition-colors ${
+                useBbox 
+                  ? 'bg-blue-900/30 border-blue-500' 
+                  : 'bg-gray-100 dark:bg-[#222] border-gray-200 dark:border-[#444]'
+              }`}>
+                <input
+                  type="checkbox"
+                  checked={useBbox}
+                  onChange={(e) => setUseBbox(e.target.checked)}
+                  className="accent-blue-500"
+                  id="use-aoi-filter"
+                />
+                <label htmlFor="use-aoi-filter" className="flex-1 text-xs cursor-pointer">
+                  {t('use_drawn_aoi')}
+                </label>
+                <button
+                  onClick={() => {
+                    setUseBbox(false);
+                    if (onClearBbox) onClearBbox();
+                  }}
+                  className="p-1 text-gray-400 hover:text-red-400 transition-colors"
+                  title={t('clear_aoi')}
+                >
+                  <X size={14} />
+                </button>
+              </div>
+              {useBbox && (
+                <div className="mt-1 text-[10px] text-gray-500 dark:text-gray-400 font-mono truncate">
+                  {bbox}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Date Range */}
           <div>
             <label className="flex items-center gap-2 text-xs font-bold text-gray-500 dark:text-gray-400 mb-2">

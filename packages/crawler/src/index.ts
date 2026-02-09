@@ -57,7 +57,7 @@ async function harvestSource(source: DataSource): Promise<HarvestStats> {
       throw new Error(`STAC API Error: ${response.status} ${response.statusText}`);
     }
 
-    const data = await response.json();
+    const data = await response.json() as { features?: any[] };
     const items = data.features || [];
     stats.found = items.length;
 

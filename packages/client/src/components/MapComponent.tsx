@@ -57,6 +57,9 @@ interface MapProps {
   onRefreshAnnotations?: () => void;
   annotationRefreshKey?: number;
   opacity?: number;
+  onAoiDrawn?: (bbox: string) => void; // AOI 그리기 완료 시 bbox 전달
+  clearAoi?: boolean; // true일 때 지도에서 그려진 AOI 삭제
+  onClearAoiComplete?: () => void; // AOI 삭제 완료 콜백
 }
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
@@ -69,7 +72,10 @@ export function MapComponent({
   cogUrlCompare,
   onRefreshAnnotations,
   annotationRefreshKey = 0,
-  opacity = 1
+  opacity = 1,
+  onAoiDrawn,
+  clearAoi,
+  onClearAoiComplete
 }: MapProps) {
   const { t } = useTranslation();
   const { token } = useAuth();
@@ -716,8 +722,19 @@ export function MapComponent({
         onDrawEnd={(geom) => {
           console.log('AOI Drawn:', geom);
           setDrawing(false);
+          // geometry에서 extent(bbox)를 추출하여 상위로 전달
+          if (onAoiDrawn && geom) {
+            const extent = geom.getExtent();
+            // EPSG:3857 -> EPSG:4326 변환 (WGS84)
+            const extent4326 = transformExtent(extent, 'EPSG:3857', 'EPSG:4326');
+            // bbox 형식: minLon,minLat,maxLon,maxLat
+            const bbox = `${extent4326[0].toFixed(6)},${extent4326[1].toFixed(6)},${extent4326[2].toFixed(6)},${extent4326[3].toFixed(6)}`;
+            onAoiDrawn(bbox);
+          }
         }} 
         onSaveSuccess={onRefreshAnnotations}
+        clearFeatures={clearAoi}
+        onClearComplete={onClearAoiComplete}
       />
 
       {isLoading && (
