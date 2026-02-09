@@ -740,10 +740,29 @@ gh release create v0.4.0 \
 [ ] 팀 리뷰 (해당 시)
 ```
 
-### 7. ROADMAP 및 마일스톤 업데이트
+### 7. ROADMAP 관리 및 마일스톤 업데이트
+
+> **로드맵 관리 정책**: 현재 버전 로드맵은 저장소 루트(`ROADMAP.md`)에 유지합니다.
+> 로드맵이 완수되면 아카이브 후 다음 버전 로드맵으로 교체합니다.
+
+> ⚠️ **필수 전제조건**: 현재 로드맵을 아카이브하기 **전에** 다음 버전 로드맵이 반드시 존재해야 합니다.
+> - 다음 로드맵 위치: `docs/specs/ROADMAP-v{다음버전}.md`
+> - 다음 로드맵이 없으면 아카이브를 진행하지 마세요. 먼저 다음 버전 계획을 수립하세요.
 
 ```
+[ ] 다음 버전 로드맵 존재 확인 ← **아카이브 전 필수**
+    - docs/specs/ROADMAP-v{다음버전}.md 파일이 존재하는지 확인
+    - 없으면: 섹션 6 "다음 버전 구현 계획 수립"을 먼저 완료
+
 [ ] ROADMAP.md 상태 업데이트 (현재 버전 완료 표시)
+
+[ ] 로드맵 완수 시 아카이브 및 교체
+    - 현재 ROADMAP.md → docs/specs/plans/ROADMAP-v{현재버전}.md로 이동
+      예: ROADMAP.md → docs/specs/plans/ROADMAP-v1.0.md
+    - docs/specs/ROADMAP-v{다음버전}.md → 루트 ROADMAP.md로 복사
+      예: docs/specs/ROADMAP-v2.0.md → ROADMAP.md
+    - 원본 파일(docs/specs/ROADMAP-v{다음버전}.md) 삭제
+    
 [ ] 다음 버전 마일스톤 생성 (GitHub)
 [ ] 백로그 정리
 ```
