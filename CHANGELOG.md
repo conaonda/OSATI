@@ -7,6 +7,16 @@
 
 ---
 
+## [0.11.0] - Unreleased
+
+### Added
+- API Key System (Phase 1)
+- OpenAPI Enhancement (Phase 2)
+- Spatial Query API (Task 2.3)
+- Developer UI & UX (Phase 3)
+
+---
+
 ## [0.10.0] - 2026-02-08
 
 ### Added
