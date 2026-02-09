@@ -7,6 +7,24 @@
 
 ---
 
+## [0.11.0] - 2026-02-09
+
+### Added
+- API Key System with secure hash storage
+- Spatial Query API (BBOX and Point search)
+- Automatic Region labeling via Reverse Geocoding
+- API Rate Limiting (Elysia-rate-limit)
+- Developer UI for API Key management
+- Map Layer Opacity control
+- OpenAPI Schema definitions and Swagger enhancements
+
+### Fixed
+- API metadata field parsing issues
+- TypeScript compilation errors in server
+- Nominatim API rate limit handling during metadata enrichment
+
+---
+
 ## [0.10.0] - 2026-02-08
 
 ### Added

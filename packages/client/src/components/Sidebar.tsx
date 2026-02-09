@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Layers, Image as ImageIcon, Plus, RefreshCw, LogIn, LogOut, FolderHeart, LayoutDashboard, Download, Sun, Moon, Activity } from 'lucide-react';
+import { Layers, Image as ImageIcon, Plus, RefreshCw, LogIn, LogOut, FolderHeart, LayoutDashboard, Download, Sun, Moon, Activity, Code } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useNavigate, Link } from 'react-router-dom';
@@ -14,11 +14,14 @@ import { ImageDetailModal } from './ImageDetailModal';
 import { ImageThumbnail } from './ImageThumbnail';
 import { AnalysisTools, AnalysisMode } from './AnalysisTools';
 import { AnnotationManager } from './AnnotationManager';
+import { DeveloperSettings } from './DeveloperSettings';
 import { Image } from '../types/image';
 
 interface SidebarProps {
   vizParams: { min: number; max: number; bands: number[] };
   setVizParams: (params: any) => void;
+  opacity: number;
+  setOpacity: (opacity: number) => void;
   onSelectImage: (url: string, id?: number) => void;
   analysisMode: AnalysisMode;
   setAnalysisMode: (mode: AnalysisMode) => void;
@@ -32,7 +35,9 @@ const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
 export function Sidebar({ 
   vizParams, 
-  setVizParams, 
+  setVizParams,
+  opacity,
+  setOpacity,
   onSelectImage,
   analysisMode,
   setAnalysisMode,
@@ -43,7 +48,7 @@ export function Sidebar({
 }: SidebarProps) {
 
   const { t } = useTranslation();
-  const [activeTab, setActiveTab] = useState<'layers' | 'library' | 'collections' | 'downloads' | 'analysis'>('library');
+  const [activeTab, setActiveTab] = useState<'layers' | 'library' | 'collections' | 'downloads' | 'analysis' | 'developer'>('library');
   const [images, setImages] = useState<Image[]>([]);
   const [newUrl, setNewUrl] = useState('');
   const [loading, setLoading] = useState(false);
@@ -161,6 +166,13 @@ export function Sidebar({
           >
             <Activity size={18} />
           </button>
+          <button 
+            onClick={() => setActiveTab('developer')}
+            className={`flex-1 p-3 flex items-center justify-center gap-2 hover:bg-gray-200 dark:hover:bg-[#333] transition-colors ${activeTab === 'developer' ? 'bg-gray-200 dark:bg-[#333] text-indigo-600 dark:text-indigo-400' : 'text-gray-500 dark:text-gray-400'}`}
+            title={t('developer')}
+          >
+            <Code size={18} />
+          </button>
         </div>
       </div>
 
@@ -189,6 +201,8 @@ export function Sidebar({
               activeImageId={activeImageId}
             />
           </div>
+        ) : activeTab === 'developer' ? (
+          <DeveloperSettings />
         ) : activeTab === 'library' ? (
           <div className="flex flex-col gap-4">
             <SearchFilters onSearch={setFilters} />
@@ -338,6 +352,22 @@ export function Sidebar({
             
             <div className="p-3 bg-gray-100 dark:bg-[#222] rounded border border-gray-200 dark:border-[#333] text-[11px] text-gray-500 dark:text-gray-400 italic leading-relaxed">
               {t('visual_tip')}
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex justify-between items-center">
+                <label className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{t('opacity')}</label>
+                <span className="text-[10px] font-mono text-blue-500">{Math.round(opacity * 100)}%</span>
+              </div>
+              <input 
+                type="range" 
+                min="0" 
+                max="1" 
+                step="0.01" 
+                value={opacity} 
+                onChange={(e) => setOpacity(parseFloat(e.target.value))}
+                className="w-full h-1.5 bg-gray-200 dark:bg-[#333] rounded-lg appearance-none cursor-pointer accent-blue-600"
+              />
             </div>
           </div>
         )}

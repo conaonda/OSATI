@@ -141,7 +141,23 @@ const resources = {
       "enter_new_label": "Enter new label:",
       "select_image_for_analysis": "Please select an image on the map first.",
       "rename": "Rename",
-      "analyze": "Analyze"
+      "analyze": "Analyze",
+      "opacity": "Opacity",
+      "developer": "Developer",
+      "api_keys": "API Keys",
+      "api_key_intro": "Generate API keys to interact with OSATI data programmatically. Keep your keys secret.",
+      "login_required_for_api": "Please login to manage your API keys.",
+      "confirm_delete_key": "Are you sure you want to delete this API key? This action cannot be undone.",
+      "key_generated_warning": "Make sure to copy your API key now. You won't be able to see it again!",
+      "copy": "Copy",
+      "done": "Done",
+      "api_key_name_placeholder": "Key name (e.g. My App)",
+      "no_api_keys": "No API keys created yet",
+      "last_used": "Last used",
+      "never_used": "Never used",
+      "api_docs": "API Documentation",
+      "api_docs_intro": "Explore our public API via Swagger documentation.",
+      "view_swagger_docs": "View Swagger Docs"
     }
   },
   ko: {
@@ -279,7 +295,23 @@ const resources = {
       "enter_new_label": "새 라벨을 입력하세요:",
       "select_image_for_analysis": "먼저 지도에서 이미지를 선택해주세요.",
       "rename": "이름 변경",
-      "analyze": "수치 분석"
+      "analyze": "수치 분석",
+      "opacity": "투명도",
+      "developer": "개발자 설정",
+      "api_keys": "API 키",
+      "api_key_intro": "OSATI 데이터와 프로그래밍 방식으로 연동하기 위한 API 키를 생성합니다. 키를 안전하게 보관하세요.",
+      "login_required_for_api": "API 키를 관리하려면 로그인이 필요합니다.",
+      "confirm_delete_key": "이 API 키를 삭제하시겠습니까? 삭제 후에는 복구할 수 없습니다.",
+      "key_generated_warning": "지금 API 키를 복사해 두세요. 다시는 확인할 수 없습니다!",
+      "copy": "복사",
+      "done": "완료",
+      "api_key_name_placeholder": "키 이름 (예: 내 앱)",
+      "no_api_keys": "생성된 API 키가 없습니다",
+      "last_used": "마지막 사용",
+      "never_used": "사용 이력 없음",
+      "api_docs": "API 문서",
+      "api_docs_intro": "Swagger 문서를 통해 공개 API 엔드포인트를 확인하세요.",
+      "view_swagger_docs": "Swagger 문서 보기"
     }
   }
 

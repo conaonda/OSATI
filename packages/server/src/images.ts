@@ -1,9 +1,33 @@
 import { Elysia, t } from 'elysia';
 import { jwt } from '@elysiajs/jwt';
 import { DB } from './db';
+import { apiKeyAuth } from './middleware/apiKey';
 
-// Helper to check auth (similar to collections.ts)
-const checkAuth = async (jwt: any, headers: any, query?: any) => {
+async function fetchRegionInfo(lon: number, lat: number) {
+  try {
+    // Nominatim Reverse Geocoding
+    const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&zoom=5`, {
+      headers: { 'User-Agent': 'OSATI-App/0.11' }
+    });
+    if (!res.ok) return null;
+    const data: any = await res.json();
+    return data.address ? 
+      (data.address.country || data.address.state || data.address.region || data.display_name) : 
+      data.display_name;
+  } catch (e) {
+    console.error('Reverse Geocoding failed:', e);
+    return null;
+  }
+}
+
+// Helper to check auth (Unified JWT + API Key)
+const checkAuth = async (context: any) => {
+  const { jwt, headers, query, user } = context;
+  
+  // 1. Check if user is already provided by apiKeyAuth middleware
+  if (user) return user;
+
+  // 2. Check JWT
   let token = '';
   const authHeader = headers['authorization'];
   
@@ -13,12 +37,9 @@ const checkAuth = async (jwt: any, headers: any, query?: any) => {
     token = query.token;
   }
 
-  if (!token) {
-    return null;
-  }
+  if (!token) return null;
   
-  const payload = await jwt.verify(token);
-  return payload;
+  return await jwt.verify(token);
 };
 
 /**
@@ -46,9 +67,11 @@ export const images = new Elysia({ prefix: '/images' })
     name: 'jwt',
     secret: process.env.JWT_SECRET || 'dev_secret_do_not_use_in_prod'
   }))
+  .use(apiKeyAuth)
   // POST /images/rebuild-series - 전체 이미지의 series_id 재계산
-  .post('/rebuild-series', async ({ jwt, headers, set, query }) => {
-    const user = await checkAuth(jwt, headers, query);
+  .post('/rebuild-series', async (context) => {
+    const { set } = context;
+    const user = await checkAuth(context);
     // Only allow for authenticated users (simple check for now)
     if (!user) {
       set.status = 401;
@@ -59,12 +82,29 @@ export const images = new Elysia({ prefix: '/images' })
     let count = 0;
     
     for (const image of images) {
-      const metadata = typeof image.metadata === 'string' ? JSON.parse(image.metadata) : image.metadata;
+      let metadata = typeof image.metadata === 'string' ? JSON.parse(image.metadata) : image.metadata;
       const seriesId = computeSeriesId(metadata);
       
-      if (seriesId) {
-        DB.query("UPDATE images SET series_id = $seriesId WHERE id = $id").run({
-          $seriesId: seriesId,
+      // Task 3.3: Also rebuild region info if missing
+      let regionUpdated = false;
+      if (metadata && metadata.bbox && !metadata.region) {
+        const [minLon, minLat, maxLon, maxLat] = metadata.bbox;
+        const centerLon = (minLon + maxLon) / 2;
+        const centerLat = (minLat + maxLat) / 2;
+        
+        const region = await fetchRegionInfo(centerLon, centerLat);
+        if (region) {
+            metadata = { ...metadata, region };
+            regionUpdated = true;
+        }
+        // Small delay to respect Nominatim rate limit
+        await new Promise(resolve => setTimeout(resolve, 1000));
+      }
+
+      if (seriesId || regionUpdated) {
+        DB.query("UPDATE images SET series_id = $seriesId, metadata = $metadata WHERE id = $id").run({
+          $seriesId: seriesId || image.series_id,
+          $metadata: JSON.stringify(metadata),
           $id: image.id
         });
         count++;
@@ -93,11 +133,16 @@ export const images = new Elysia({ prefix: '/images' })
       ORDER BY json_extract(metadata, '$.sourceName')
     `).all();
     return sources;
+  }, {
+    detail: {
+      description: 'Get list of unique satellite data sources available in the database'
+    }
   })
 
   // GET /images/downloads - 로그인한 사용자의 다운로드 이력 조회
-  .get('/downloads', async ({ jwt, headers, set, query }) => {
-    const user = await checkAuth(jwt, headers, query);
+  .get('/downloads', async (context) => {
+    const { set } = context;
+    const user = await checkAuth(context);
     if (!user) {
       set.status = 401;
       return { error: 'Unauthorized' };
@@ -114,8 +159,11 @@ export const images = new Elysia({ prefix: '/images' })
     return history;
   }, {
     query: t.Object({
-      token: t.Optional(t.String())
-    })
+      token: t.Optional(t.String({ description: 'Authentication token (alternative to Authorization header)' }))
+    }),
+    detail: {
+      description: "Get current user's download history"
+    }
   })
   
   // GET /images - 이미지 목록 조회 (필터링, 정렬 지원)
@@ -130,6 +178,8 @@ export const images = new Elysia({ prefix: '/images' })
     const includeInvalid = query.include_invalid === 'true';
     const sortBy = query.sort_by || 'created_at';
     const sortOrder = query.sort_order || 'desc';
+    const bbox = query.bbox; // minLon,minLat,maxLon,maxLat
+    const point = query.point; // lon,lat
     
     // 동적 SQL 쿼리 구성
     let sql = `SELECT * FROM images WHERE 1=1`;
@@ -178,6 +228,37 @@ export const images = new Elysia({ prefix: '/images' })
       sql += ` AND series_id = $series_id`;
       params.$series_id = seriesId;
     }
+
+    // 공간 쿼리: Point (lon,lat)
+    if (point) {
+      const [lon, lat] = point.split(',').map(Number);
+      if (!isNaN(lon) && !isNaN(lat)) {
+        sql += ` AND CAST(json_extract(metadata, '$.bbox[0]') AS REAL) <= $lon 
+                 AND CAST(json_extract(metadata, '$.bbox[2]') AS REAL) >= $lon 
+                 AND CAST(json_extract(metadata, '$.bbox[1]') AS REAL) <= $lat 
+                 AND CAST(json_extract(metadata, '$.bbox[3]') AS REAL) >= $lat`;
+        params.$lon = lon;
+        params.$lat = lat;
+      }
+    }
+
+    // 공간 쿼리: BBOX (minLon,minLat,maxLon,maxLat)
+    if (bbox) {
+      const [minLon, minLat, maxLon, maxLat] = bbox.split(',').map(Number);
+      if (![minLon, minLat, maxLon, maxLat].some(isNaN)) {
+        // Intersection check
+        sql += ` AND NOT (
+          CAST(json_extract(metadata, '$.bbox[2]') AS REAL) < $minLon OR 
+          CAST(json_extract(metadata, '$.bbox[0]') AS REAL) > $maxLon OR 
+          CAST(json_extract(metadata, '$.bbox[3]') AS REAL) < $minLat OR 
+          CAST(json_extract(metadata, '$.bbox[1]') AS REAL) > $maxLat
+        )`;
+        params.$minLon = minLon;
+        params.$minLat = minLat;
+        params.$maxLon = maxLon;
+        params.$maxLat = maxLat;
+      }
+    }
     
     // 정렬
     const validSortFields = ['datetime', 'cloudCover', 'created_at'];
@@ -200,17 +281,22 @@ export const images = new Elysia({ prefix: '/images' })
     return DB.query(sql).all(params);
   }, {
     query: t.Object({
-      limit: t.Optional(t.Numeric()),
-      offset: t.Optional(t.Numeric()),
-      start_date: t.Optional(t.String()),
-      end_date: t.Optional(t.String()),
-      max_cloud_cover: t.Optional(t.Numeric()),
-      source: t.Optional(t.String()),
-      series_id: t.Optional(t.String()),
-      include_invalid: t.Optional(t.String()),
-      sort_by: t.Optional(t.String()),
-      sort_order: t.Optional(t.String())
-    })
+      limit: t.Optional(t.Numeric({ description: 'Number of items to return (default: 20)' })),
+      offset: t.Optional(t.Numeric({ description: 'Offset for pagination' })),
+      start_date: t.Optional(t.String({ description: 'Start date (ISO 8601)' })),
+      end_date: t.Optional(t.String({ description: 'End date (ISO 8601)' })),
+      max_cloud_cover: t.Optional(t.Numeric({ description: 'Maximum cloud cover percentage (0-100)' })),
+      source: t.Optional(t.String({ description: 'Comma-separated source IDs' })),
+      series_id: t.Optional(t.String({ description: 'Filter by series ID' })),
+      include_invalid: t.Optional(t.String({ description: 'Include invalid/flagged images' })),
+      sort_by: t.Optional(t.String({ description: 'Sort field: datetime, cloudCover, created_at' })),
+      sort_order: t.Optional(t.String({ description: 'Sort order: asc, desc' })),
+      bbox: t.Optional(t.String({ description: 'Bounding box filter: minLon,minLat,maxLon,maxLat' })),
+      point: t.Optional(t.String({ description: 'Point search: lon,lat' }))
+    }),
+    detail: {
+      description: 'Search and filter satellite images'
+    }
   })
 
   
@@ -223,11 +309,15 @@ export const images = new Elysia({ prefix: '/images' })
     }
     return image;
   }, {
-    params: t.Object({ id: t.Numeric() })
+    params: t.Object({ id: t.Numeric({ description: 'Image ID' }) }),
+    detail: {
+      description: 'Get detailed metadata for a specific image'
+    }
   })
 
   // GET /images/:id/download - GeoTIFF 다운로드 (리다이렉트)
-  .get('/:id/download', async ({ params, set, redirect, jwt, headers, query }) => {
+  .get('/:id/download', async (context) => {
+    const { params, set, redirect } = context;
     const image = DB.query('SELECT * FROM images WHERE id = $id').get({ $id: params.id }) as any;
     if (!image) {
       set.status = 404;
@@ -235,7 +325,7 @@ export const images = new Elysia({ prefix: '/images' })
     }
 
     // 기록 다운로드 이력 (최근 10초 내 중복 기록 방지 - Transactional check)
-    const user = await checkAuth(jwt, headers, query);
+    const user = await checkAuth(context);
     if (user) {
       try {
         DB.transaction(() => {
@@ -260,15 +350,18 @@ export const images = new Elysia({ prefix: '/images' })
     // 원본 COG URL로 리다이렉트
     return redirect(image.url);
   }, {
-    params: t.Object({ id: t.Numeric() }),
+    params: t.Object({ id: t.Numeric({ description: 'Image ID' }) }),
     query: t.Object({
-      token: t.Optional(t.String())
-    })
+      token: t.Optional(t.String({ description: 'Authentication token' }))
+    }),
+    detail: {
+      description: 'Redirect to the original GeoTIFF/COG file and record download history'
+    }
   })
 
-
   // GET /images/:id/export - 메타데이터 내보내기 (GeoJSON/CSV)
-  .get('/:id/export', async ({ params, query, set, jwt, headers }) => {
+  .get('/:id/export', async (context) => {
+    const { params, query, set } = context;
     const format = query.format || 'geojson';
     const image = DB.query('SELECT * FROM images WHERE id = $id').get({ $id: params.id }) as any;
     
@@ -278,7 +371,7 @@ export const images = new Elysia({ prefix: '/images' })
     }
 
     // 기록 다운로드 이력 (최근 10초 내 중복 기록 방지 - Atomic check)
-    const user = await checkAuth(jwt, headers, query);
+    const user = await checkAuth(context);
     if (user) {
       try {
         DB.query(`
@@ -352,16 +445,20 @@ export const images = new Elysia({ prefix: '/images' })
       return geojson;
     }
   }, {
-    params: t.Object({ id: t.Numeric() }),
+    params: t.Object({ id: t.Numeric({ description: 'Image ID' }) }),
     query: t.Object({ 
-      format: t.Optional(t.String()),
-      token: t.Optional(t.String())
-    })
+      format: t.Optional(t.String({ description: 'Output format: geojson (default) or csv' })),
+      token: t.Optional(t.String({ description: 'Authentication token' }))
+    }),
+    detail: {
+      description: 'Export image metadata as GeoJSON or CSV'
+    }
   })
 
   // POST /images - 이미지 추가
   .post('/', async ({ body, set }) => {
-    const { url, type, title, metadata, thumbnail_url } = body;
+    const { url, type, title, metadata: inputMetadata, thumbnail_url } = body;
+    let metadata = inputMetadata;
     
     // Validation
     try {
@@ -370,20 +467,27 @@ export const images = new Elysia({ prefix: '/images' })
         set.status = 400;
         return { error: 'URL is not reachable' };
       }
-      
-      // Basic Content-Type check
-      const contentType = response.headers.get('content-type');
-      if (type === 'cog' && !contentType?.includes('image')) {
-        // COGs might report octet-stream, so we're lenient, but good to warn
-      }
     } catch (e) {
       set.status = 400;
       return { error: 'Invalid URL' };
     }
 
     try {
+      // 1. Compute Series ID
       const seriesId = computeSeriesId(metadata);
       
+      // 2. Task 3.3: Reverse Geocoding (if bbox present and region missing)
+      if (metadata && metadata.bbox && !metadata.region) {
+        const [minLon, minLat, maxLon, maxLat] = metadata.bbox;
+        const centerLon = (minLon + maxLon) / 2;
+        const centerLat = (minLat + maxLat) / 2;
+        
+        const region = await fetchRegionInfo(centerLon, centerLat);
+        if (region) {
+            metadata = { ...metadata, region };
+        }
+      }
+
       DB.query(`
         INSERT INTO images (url, type, title, metadata, thumbnail_url, series_id) 
         VALUES ($url, $type, $title, $metadata, $thumbnail_url, $series_id)
@@ -406,10 +510,13 @@ export const images = new Elysia({ prefix: '/images' })
     }
   }, {
     body: t.Object({
-      url: t.String(),
-      type: t.Union([t.Literal('cog'), t.Literal('stac')]),
-      title: t.Optional(t.String()),
-      metadata: t.Optional(t.Any()),
-      thumbnail_url: t.Optional(t.String())
-    })
+      url: t.String({ description: 'Public URL of the satellite image' }),
+      type: t.Union([t.Literal('cog'), t.Literal('stac')], { description: 'Type of asset (cog or stac)' }),
+      title: t.Optional(t.String({ description: 'Title of the image' })),
+      metadata: t.Optional(t.Any({ description: 'STAC-compliant metadata object' })),
+      thumbnail_url: t.Optional(t.String({ description: 'URL of the thumbnail' }))
+    }),
+    detail: {
+      description: 'Manually add a new satellite image to the database'
+    }
   });
