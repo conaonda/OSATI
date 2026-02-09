@@ -1,6 +1,6 @@
 # OSATI 공개 API 가이드
 
-> **버전**: 0.11.0  
+> **버전**: 1.0.0  
 > **위치**: `packages/server/src/api_keys.ts`, `packages/server/src/images.ts`
 
 OSATI 공개 API에 오신 것을 환영합니다! 이 가이드는 OSATI 플랫폼과 프로그래밍 방식으로 상호작용하는 방법을 설명합니다.
