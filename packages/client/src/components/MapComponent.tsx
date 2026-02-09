@@ -56,6 +56,7 @@ interface MapProps {
   cogUrlCompare?: string | null;
   onRefreshAnnotations?: () => void;
   annotationRefreshKey?: number;
+  opacity?: number;
 }
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
@@ -67,7 +68,8 @@ export function MapComponent({
   analysisMode = 'none', 
   cogUrlCompare,
   onRefreshAnnotations,
-  annotationRefreshKey = 0
+  annotationRefreshKey = 0,
+  opacity = 1
 }: MapProps) {
   const { t } = useTranslation();
   const { token } = useAuth();
@@ -465,6 +467,7 @@ export function MapComponent({
     });
 
     layerRef.current = layer;
+    layer.setOpacity(opacity);
     mapInstance.current.addLayer(layer);
 
     // Zoom to extent
@@ -491,7 +494,18 @@ export function MapComponent({
       source.un('change', handleSourceChange);
     };
 
-  }, [cogUrl, t, analysisMode, cogUrlCompare]);
+  }, [cogUrl, t, analysisMode, cogUrlCompare, opacity]);
+
+  // Update Opacity
+  useEffect(() => {
+    if (layerRef.current) {
+      layerRef.current.setOpacity(opacity);
+    }
+    if (compareLayerRef.current) {
+        compareLayerRef.current.setOpacity(opacity);
+    }
+  }, [opacity]);
+
 
   // Handle Comparison Layer (Swipe)
   useEffect(() => {

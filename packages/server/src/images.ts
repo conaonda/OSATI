@@ -65,12 +65,29 @@ export const images = new Elysia({ prefix: '/images' })
     let count = 0;
     
     for (const image of images) {
-      const metadata = typeof image.metadata === 'string' ? JSON.parse(image.metadata) : image.metadata;
+      let metadata = typeof image.metadata === 'string' ? JSON.parse(image.metadata) : image.metadata;
       const seriesId = computeSeriesId(metadata);
       
-      if (seriesId) {
-        DB.query("UPDATE images SET series_id = $seriesId WHERE id = $id").run({
-          $seriesId: seriesId,
+      // Task 3.3: Also rebuild region info if missing
+      let regionUpdated = false;
+      if (metadata && metadata.bbox && !metadata.region) {
+        const [minLon, minLat, maxLon, maxLat] = metadata.bbox;
+        const centerLon = (minLon + maxLon) / 2;
+        const centerLat = (minLat + maxLat) / 2;
+        
+        const region = await fetchRegionInfo(centerLon, centerLat);
+        if (region) {
+            metadata = { ...metadata, region };
+            regionUpdated = true;
+        }
+        // Small delay to respect Nominatim rate limit
+        await new Promise(resolve => setTimeout(resolve, 1000));
+      }
+
+      if (seriesId || regionUpdated) {
+        DB.query("UPDATE images SET series_id = $seriesId, metadata = $metadata WHERE id = $id").run({
+          $seriesId: seriesId || image.series_id,
+          $metadata: JSON.stringify(metadata),
           $id: image.id
         });
         count++;
@@ -421,9 +438,27 @@ export const images = new Elysia({ prefix: '/images' })
     }
   })
 
-  // POST /images - 이미지 추가
+  async function fetchRegionInfo(lon: number, lat: number) {
+  try {
+    // Nominatim Reverse Geocoding
+    const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&zoom=5`, {
+      headers: { 'User-Agent': 'OSATI-App/0.11' }
+    });
+    if (!res.ok) return null;
+    const data: any = await res.json();
+    return data.address ? 
+      (data.address.country || data.address.state || data.address.region || data.display_name) : 
+      data.display_name;
+  } catch (e) {
+    console.error('Reverse Geocoding failed:', e);
+    return null;
+  }
+}
+
+// POST /images - 이미지 추가
   .post('/', async ({ body, set }) => {
-    const { url, type, title, metadata, thumbnail_url } = body;
+    const { url, type, title, metadata: inputMetadata, thumbnail_url } = body;
+    let metadata = inputMetadata;
     
     // Validation
     try {
@@ -432,20 +467,27 @@ export const images = new Elysia({ prefix: '/images' })
         set.status = 400;
         return { error: 'URL is not reachable' };
       }
-      
-      // Basic Content-Type check
-      const contentType = response.headers.get('content-type');
-      if (type === 'cog' && !contentType?.includes('image')) {
-        // COGs might report octet-stream, so we're lenient, but good to warn
-      }
     } catch (e) {
       set.status = 400;
       return { error: 'Invalid URL' };
     }
 
     try {
+      // 1. Compute Series ID
       const seriesId = computeSeriesId(metadata);
       
+      // 2. Task 3.3: Reverse Geocoding (if bbox present and region missing)
+      if (metadata && metadata.bbox && !metadata.region) {
+        const [minLon, minLat, maxLon, maxLat] = metadata.bbox;
+        const centerLon = (minLon + maxLon) / 2;
+        const centerLat = (minLat + maxLat) / 2;
+        
+        const region = await fetchRegionInfo(centerLon, centerLat);
+        if (region) {
+            metadata = { ...metadata, region };
+        }
+      }
+
       DB.query(`
         INSERT INTO images (url, type, title, metadata, thumbnail_url, series_id) 
         VALUES ($url, $type, $title, $metadata, $thumbnail_url, $series_id)

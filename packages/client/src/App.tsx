@@ -15,6 +15,7 @@ function Home() {
   const { t } = useTranslation();
   const [cogUrl, setCogUrl] = useState<string | null>(null);
   const [activeImageId, setActiveImageId] = useState<number | undefined>(undefined);
+  const [opacity, setOpacity] = useState(1);
   const [vizParams, setVizParams] = useState({
     min: 0,
     max: 255, 
@@ -33,7 +34,9 @@ function Home() {
     <div className="flex w-screen h-screen bg-white dark:bg-black transition-colors duration-300">
       <Sidebar 
         vizParams={vizParams} 
-        setVizParams={setVizParams} 
+        setVizParams={setVizParams}
+        opacity={opacity}
+        setOpacity={setOpacity}
         onSelectImage={(url, id) => {
           setCogUrl(url);
           setActiveImageId(id);
@@ -49,6 +52,7 @@ function Home() {
         <MapComponent 
           cogUrl={cogUrl} 
           vizParams={vizParams}
+          opacity={opacity}
           onSelectImage={(url, id) => {
             setCogUrl(url);
             setActiveImageId(id);
