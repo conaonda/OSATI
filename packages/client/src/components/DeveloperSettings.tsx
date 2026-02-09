@@ -31,10 +31,26 @@ export function DeveloperSettings() {
       const res = await fetch(`${API_URL}/api-keys`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
+      
+      if (!res.ok) {
+        if (res.status === 401) {
+             // Handle unauthorized if needed, but for now just clear keys
+             setKeys([]);
+             return;
+        }
+        throw new Error(`Failed to fetch keys: ${res.status}`);
+      }
+
       const data = await res.json();
-      setKeys(data);
+      if (Array.isArray(data)) {
+        setKeys(data);
+      } else {
+        console.error('Invalid API response:', data);
+        setKeys([]);
+      }
     } catch (e) {
       console.error(e);
+      setKeys([]);
     } finally {
       setLoading(false);
     }
@@ -56,10 +72,19 @@ export function DeveloperSettings() {
         },
         body: JSON.stringify({ name: newKeyName })
       });
+
+      if (!res.ok) {
+        throw new Error(`Failed to create API key: ${res.status}`);
+      }
+
       const data = await res.json();
-      setGeneratedKey(data.key);
-      setNewKeyName('');
-      fetchKeys();
+      if (data && data.key) {
+        setGeneratedKey(data.key);
+        setNewKeyName('');
+        fetchKeys();
+      } else {
+        console.error('Invalid response format: missing key', data);
+      }
     } catch (e) {
       console.error(e);
     }
