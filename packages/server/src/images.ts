@@ -3,6 +3,23 @@ import { jwt } from '@elysiajs/jwt';
 import { DB } from './db';
 import { apiKeyAuth } from './middleware/apiKey';
 
+async function fetchRegionInfo(lon: number, lat: number) {
+  try {
+    // Nominatim Reverse Geocoding
+    const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&zoom=5`, {
+      headers: { 'User-Agent': 'OSATI-App/0.11' }
+    });
+    if (!res.ok) return null;
+    const data: any = await res.json();
+    return data.address ? 
+      (data.address.country || data.address.state || data.address.region || data.display_name) : 
+      data.display_name;
+  } catch (e) {
+    console.error('Reverse Geocoding failed:', e);
+    return null;
+  }
+}
+
 // Helper to check auth (Unified JWT + API Key)
 const checkAuth = async (context: any) => {
   const { jwt, headers, query, user } = context;
@@ -438,24 +455,7 @@ export const images = new Elysia({ prefix: '/images' })
     }
   })
 
-  async function fetchRegionInfo(lon: number, lat: number) {
-  try {
-    // Nominatim Reverse Geocoding
-    const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&zoom=5`, {
-      headers: { 'User-Agent': 'OSATI-App/0.11' }
-    });
-    if (!res.ok) return null;
-    const data: any = await res.json();
-    return data.address ? 
-      (data.address.country || data.address.state || data.address.region || data.display_name) : 
-      data.display_name;
-  } catch (e) {
-    console.error('Reverse Geocoding failed:', e);
-    return null;
-  }
-}
-
-// POST /images - 이미지 추가
+  // POST /images - 이미지 추가
   .post('/', async ({ body, set }) => {
     const { url, type, title, metadata: inputMetadata, thumbnail_url } = body;
     let metadata = inputMetadata;

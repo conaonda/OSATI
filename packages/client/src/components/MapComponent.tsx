@@ -255,8 +255,14 @@ export function MapComponent({
     mapInstance.current = map;
     setMap(map);
 
-    // Click Interaction
-    map.on('click', (e) => {
+    return () => map.setTarget(undefined);
+  }, []); // Only once
+
+  // Update click listener when onSelectImage changes
+  useEffect(() => {
+    if (!map) return;
+    
+    const clickListener = (e: any) => {
       const feature = map.forEachFeatureAtPixel(e.pixel, (feat) => feat);
       
       if (feature) {
@@ -282,12 +288,12 @@ export function MapComponent({
         if (url && onSelectImage) {
           onSelectImage(url, id);
         }
-
       }
-    });
+    };
 
-    return () => map.setTarget(undefined);
-  }, [onSelectImage]);
+    map.on('click', clickListener);
+    return () => map.un('click', clickListener);
+  }, [map, onSelectImage]);
 
   // Fetch Footprints
   useEffect(() => {
@@ -494,7 +500,7 @@ export function MapComponent({
       source.un('change', handleSourceChange);
     };
 
-  }, [cogUrl, t, analysisMode, cogUrlCompare, opacity]);
+  }, [cogUrl, t, analysisMode, cogUrlCompare]); // Removed opacity
 
   // Update Opacity
   useEffect(() => {

@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useCallback } from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Sidebar } from './components/Sidebar';
@@ -28,7 +28,12 @@ function Home() {
   
   // Refresh trigger for annotations
   const [, setAnnotationRefreshKey] = useState(0);
-  const refreshAnnotations = () => setAnnotationRefreshKey(prev => prev + 1);
+  const refreshAnnotations = useCallback(() => setAnnotationRefreshKey(prev => prev + 1), []);
+
+  const handleSelectImage = useCallback((url: string, id?: number) => {
+    setCogUrl(url);
+    setActiveImageId(id);
+  }, []);
 
   return (
     <div className="flex w-screen h-screen bg-white dark:bg-black transition-colors duration-300">
@@ -37,10 +42,7 @@ function Home() {
         setVizParams={setVizParams}
         opacity={opacity}
         setOpacity={setOpacity}
-        onSelectImage={(url, id) => {
-          setCogUrl(url);
-          setActiveImageId(id);
-        }}
+        onSelectImage={handleSelectImage}
         activeImageId={activeImageId}
         analysisMode={analysisMode}
         setAnalysisMode={setAnalysisMode}
@@ -53,10 +55,7 @@ function Home() {
           cogUrl={cogUrl} 
           vizParams={vizParams}
           opacity={opacity}
-          onSelectImage={(url, id) => {
-            setCogUrl(url);
-            setActiveImageId(id);
-          }}
+          onSelectImage={handleSelectImage}
           analysisMode={analysisMode}
           cogUrlCompare={cogUrlCompare}
           onRefreshAnnotations={refreshAnnotations}

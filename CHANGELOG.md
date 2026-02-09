@@ -7,13 +7,21 @@
 
 ---
 
-## [0.11.0] - Unreleased
+## [0.11.0] - 2026-02-09
 
 ### Added
-- API Key System (Phase 1)
-- OpenAPI Enhancement (Phase 2)
-- Spatial Query API (Task 2.3)
-- Developer UI & UX (Phase 3)
+- API Key System with secure hash storage
+- Spatial Query API (BBOX and Point search)
+- Automatic Region labeling via Reverse Geocoding
+- API Rate Limiting (Elysia-rate-limit)
+- Developer UI for API Key management
+- Map Layer Opacity control
+- OpenAPI Schema definitions and Swagger enhancements
+
+### Fixed
+- API metadata field parsing issues
+- TypeScript compilation errors in server
+- Nominatim API rate limit handling during metadata enrichment
 
 ---
 

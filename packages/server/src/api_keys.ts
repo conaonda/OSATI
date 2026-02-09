@@ -1,7 +1,6 @@
 import { Elysia, t } from 'elysia';
 import { jwt } from '@elysiajs/jwt';
 import { DB } from './db';
-import { crypto } from 'bun';
 
 // Helper to check auth (JWT)
 const checkAuth = async (jwt: any, headers: any, set: any) => {
@@ -22,7 +21,7 @@ const checkAuth = async (jwt: any, headers: any, set: any) => {
 // Generate a random key: osati_live_[prefix]_[secret]
 const generateApiKey = () => {
   const prefix = Math.random().toString(36).substring(2, 10);
-  const secret = Buffer.from(crypto.getRandomValues(new Uint8Array(24))).toString('base64url');
+  const secret = Buffer.from(globalThis.crypto.getRandomValues(new Uint8Array(24))).toString('base64url');
   const key = `osati_live_${prefix}_${secret}`;
   return { key, prefix, secret };
 };
@@ -33,8 +32,8 @@ export const apiKeys = new Elysia({ prefix: '/api-keys' })
     secret: process.env.JWT_SECRET || 'dev_secret_do_not_use_in_prod'
   }))
   .get('/', async (context) => {
-    const { set } = context;
-    const user = await checkAuth(context);
+    const { jwt, headers, set } = context;
+    const user = await checkAuth(jwt, headers, set);
     if (!user) {
         set.status = 401;
         return { error: 'Unauthorized' };
@@ -50,8 +49,8 @@ export const apiKeys = new Elysia({ prefix: '/api-keys' })
     detail: { description: "List all API keys for the current user" }
   })
   .post('/', async (context) => {
-    const { body, set } = context;
-    const user = await checkAuth(context);
+    const { jwt, headers, body, set } = context;
+    const user = await checkAuth(jwt, headers, set);
     if (!user) {
         set.status = 401;
         return { error: 'Unauthorized' };
@@ -85,8 +84,8 @@ export const apiKeys = new Elysia({ prefix: '/api-keys' })
     detail: { description: 'Create a new API key' }
   })
   .delete('/:id', async (context) => {
-    const { params, set } = context;
-    const user = await checkAuth(context);
+    const { jwt, headers, params, set } = context;
+    const user = await checkAuth(jwt, headers, set);
     if (!user) {
         set.status = 401;
         return { error: 'Unauthorized' };
@@ -102,8 +101,8 @@ export const apiKeys = new Elysia({ prefix: '/api-keys' })
     detail: { description: 'Permanently delete an API key' }
   })
   .post('/:id/revoke', async (context) => {
-    const { params, set } = context;
-    const user = await checkAuth(context);
+    const { jwt, headers, params, set } = context;
+    const user = await checkAuth(jwt, headers, set);
     if (!user) {
         set.status = 401;
         return { error: 'Unauthorized' };
