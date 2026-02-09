@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Layers, Image as ImageIcon, Plus, RefreshCw, LogIn, LogOut, FolderHeart, LayoutDashboard, Download, Sun, Moon, Activity, Code } from 'lucide-react';
+import { Layers, Image as ImageIcon, Plus, RefreshCw, LogIn, LogOut, FolderHeart, LayoutDashboard, Download, Sun, Moon, Activity, Code, SearchX } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useNavigate, Link } from 'react-router-dom';
@@ -11,7 +11,7 @@ import { Collections } from './Collections';
 import { DownloadHistory } from './DownloadHistory';
 import { SearchFilters, FilterState } from './SearchFilters';
 import { ImageDetailModal } from './ImageDetailModal';
-import { ImageThumbnail } from './ImageThumbnail';
+import { SidebarItem } from './SidebarItem';
 import { AnalysisTools, AnalysisMode } from './AnalysisTools';
 import { AnnotationManager } from './AnnotationManager';
 import { DeveloperSettings } from './DeveloperSettings';
@@ -67,7 +67,7 @@ export function Sidebar({
     count: images.length,
     getScrollElement: () => parentRef.current,
     estimateSize: () => 100,
-    overscan: 5,
+    overscan: 12,
   });
   
   // Modal State
@@ -250,7 +250,15 @@ export function Sidebar({
                   </div>
                 ))
               ) : images.length === 0 ? (
-                <div className="text-sm text-gray-500 dark:text-gray-400 italic">{t('no_results')}</div>
+                <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
+                  <div className="p-3 bg-gray-100 dark:bg-[#333] rounded-full mb-3">
+                    <SearchX className="w-6 h-6 text-gray-400 dark:text-gray-400" />
+                  </div>
+                  <p className="text-sm font-medium text-gray-900 dark:text-gray-100 mb-1">{t('no_results')}</p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400 max-w-[200px]">
+                    {t('try_adjusting_filters')}
+                  </p>
+                </div>
               ) : (
                 <div
                   style={{
@@ -259,56 +267,16 @@ export function Sidebar({
                     position: 'relative',
                   }}
                 >
-                  {rowVirtualizer.getVirtualItems().map((virtualItem) => {
-                    const img = images[virtualItem.index];
-                    return (
-                      <div
-                        key={img.id}
-                        data-index={virtualItem.index}
-                        ref={rowVirtualizer.measureElement}
-                        style={{
-                          position: 'absolute',
-                          top: 0,
-                          left: 0,
-                          width: '100%',
-                          transform: `translateY(${virtualItem.start}px)`,
-                        }}
-                        className="pb-2"
-                      >
-                        <div 
-                          className="group relative flex bg-white dark:bg-[#2a2a2a] rounded-md border border-gray-200 dark:border-[#333] overflow-hidden hover:border-blue-400 dark:hover:border-[#444] transition-all cursor-pointer shadow-sm dark:shadow-none"
-                          onClick={() => onSelectImage(img.url, img.id)}
-                        >
-                          <div className="w-20 h-20 flex-shrink-0 relative">
-                            <ImageThumbnail 
-                              src={img.thumbnail_url} 
-                              alt={img.title || t('untitled')} 
-                              className="w-full h-full"
-                              onViewDetail={() => openDetail(img)}
-                            />
-                          </div>
-
-                          <div className="flex-1 p-2 min-w-0">
-                            <div className="text-xs font-bold truncate text-gray-900 dark:text-white mb-1">{img.title || t('untitled')}</div>
-                             <div className="text-[10px] text-gray-500 dark:text-gray-400 truncate mb-1">
-                               {(() => {
-                                 if (!img.metadata) return img.url;
-                                 try {
-                                   const meta = typeof img.metadata === 'string' ? JSON.parse(img.metadata) : img.metadata;
-                                   return meta?.sourceName || img.url;
-                                 } catch {
-                                   return img.url;
-                                 }
-                               })()}
-                             </div>
-                            <div className="text-[9px] text-gray-500 dark:text-gray-400 dark:text-gray-600 uppercase">
-                              {new Date(img.created_at).toLocaleDateString()}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
+                  {rowVirtualizer.getVirtualItems().map((virtualItem) => (
+                    <SidebarItem
+                      key={images[virtualItem.index].id}
+                      virtualItem={virtualItem}
+                      img={images[virtualItem.index]}
+                      onSelectImage={onSelectImage}
+                      openDetail={openDetail}
+                      measureElement={rowVirtualizer.measureElement}
+                    />
+                  ))}
                 </div>
               )}
             </div>
