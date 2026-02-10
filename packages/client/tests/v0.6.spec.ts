@@ -27,11 +27,11 @@ test.describe('v0.6 Features', () => {
     await expect(page.locator('h1')).toHaveText(/dashboard|Collection Dashboard/i);
     
     // Check Cards
-    await expect(page.locator('text=1,234')).toBeVisible(); // Total Images
-    await expect(page.locator('text=56')).toBeVisible();   // Today
+    await expect(page.getByText(/1,234|1.234/)).toBeVisible(); // Total Images
+    await expect(page.getByText('56')).toBeVisible();   // Today
     
     // Check Charts (Recharts renders usually SVG or div wrapper)
-    await expect(page.locator('text=Source Distribution')).toBeVisible();
+    await expect(page.getByText(/Source Distribution|소스 분포/i)).toBeVisible();
     await expect(page.locator('.recharts-wrapper')).toHaveCount(2); // Pie + Bar
   });
 
@@ -62,10 +62,10 @@ test.describe('v0.6 Features', () => {
     await expect(page.locator('text=Collection not found')).not.toBeVisible();
 
     // Check Items
-    await expect(page.locator('text=Test Image 1')).toBeVisible();
+    await expect(page.getByText('Test Image 1')).toBeVisible();
     
     // Ensure "Back to OSATI" link works
-    await expect(page.locator('text=Back to OSATI')).toBeVisible();
+    await expect(page.getByText(/Back to OSATI|OSATI로 돌아가기/i)).toBeVisible();
   });
 
 });

@@ -131,7 +131,7 @@ test.describe('Scenario 1: Authentication & Navigation', () => {
     
     // Verify dashboard loads
     await expect(page.locator('h1')).toBeVisible();
-    await expect(page.getByText('15,000')).toBeVisible();
+    await expect(page.getByText(/15,000|15.000/)).toBeVisible();
   });
 });
 

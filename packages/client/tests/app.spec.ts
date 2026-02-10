@@ -37,8 +37,9 @@ test('has title and renders app', async ({ page }) => {
     await expect(root).not.toBeEmpty();
 
     // Check for critical UI elements
-    // Sidebar should be visible
-    await expect(page.locator('text=Library')).toBeVisible();
+    // Sidebar icons should be visible
+    await expect(page.locator('.lucide-image')).toBeVisible();
+    await expect(page.locator('.lucide-folder-heart')).toBeVisible();
     
   } catch (e) {
     console.error('Test failed with error:', e);

@@ -42,7 +42,7 @@ test.describe('v0.7 Features', () => {
     await firstItem.hover();
 
     // Click the view button (eye icon)
-    await page.getByTitle(/View Details|view_details/i).first().click();
+    await page.getByText(/View Details|view_details|상세 보기/i).first().click();
 
     // Verify Image Detail Modal opens
     await expect(page.getByRole('heading', { name: 'Test Image 1' })).toBeVisible();
