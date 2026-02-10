@@ -19,11 +19,15 @@ This report analyzes three issues (#12, #19, #24) that were initially closed in 
 **Title**: 유효하지 않은 영상이 많음
 - **Timeline**: 
   - 13:43: Initial fix comment (v1.1.0-resolved-issue-19)
-  - 13:57: Reopened by owner
-  - 15:46: Final closure after providing detailed fix evidence
+  - 13:57: Reopened by owner (2nd reopen)
+  - 14:09: Detailed evidence provided (What was fixed + How to verify)
+  - 14:50: **Scope clarification by user** - "유효" means qualitative content, not metadata
+  - 15:46: Closed (metadata fix acknowledged, content quality filtering NOT implemented)
 - **Reopen Comment**: "이슈 종료 시 조치 내용을 확인할 수 있어야 함. 현재 조치사항을 확인할 수 있는 방법이 없음."
-- **Root Cause (Classification)**: **Verification Failure**
-  - The reopening was specifically due to a lack of transparency regarding the "What was fixed" details. The user demanded clear evidence of the fix (such as the new `is_valid` flag and database changes) before accepting the closure.
+- **Root Cause (Classification)**: **Verification Failure + Communication Gap**
+  - **Verification Failure**: The initial closure lacked transparency about what was actually fixed. User could not verify the changes without detailed evidence.
+  - **Communication Gap**: The implemented fix (metadata validation via `is_valid` flag) addressed a different problem than the user's actual concern (qualitative content quality - cloud-covered images, fragment tiles, ocean-only scenes). This expectation mismatch was revealed 56 minutes after the detailed fix evidence was provided (14:50 comment).
+  - **Critical Finding**: Issue was closed with only the metadata aspect resolved. The user's core concern about "영상 내용의 정성적인 것" (qualitative image content) remains unaddressed as of v1.1.0.
 
 ## Issue #24 Analysis
 **Title**: cog 영상 가시화 비동기 처리
