@@ -1,10 +1,10 @@
-import { fromUrl, GeoTIFF, GeoTIFFImage, Pool } from 'geotiff';
+import { fromUrl, GeoTIFF } from 'geotiff';
 
 // Cache for open TIFF files to avoid re-fetching headers
 const tiffCache = new Map<string, GeoTIFF>();
 
 self.onmessage = async (e) => {
-  const { type, id, url, z, x, y, bands } = e.data;
+  const { type, id, url, z, x, y } = e.data;
 
   if (!url && type !== 'CANCEL') return;
 
@@ -82,9 +82,9 @@ self.onmessage = async (e) => {
         const imgWidth = image.getWidth();
         const imgHeight = image.getHeight();
         if (window[0] >= imgWidth || window[1] >= imgHeight) {
-            // Out of bounds, return empty
-             self.postMessage({ type: 'TILE_EMPTY', id }, []);
-             return;
+             // Out of bounds, return empty
+              self.postMessage({ type: 'TILE_EMPTY', id });
+              return;
         }
         
         if (window[2] > imgWidth) window[2] = imgWidth;
@@ -101,11 +101,13 @@ self.onmessage = async (e) => {
         // We transfer the buffer
         const data = rasters as any; 
         
-        self.postMessage({
+        const transferable: Transferable[] = data.buffer ? [data.buffer] : [];
+        // Use postMessage with transfer array (Web Worker context)
+        postMessage({
             type: 'TILE_LOADED',
             id,
             data: data
-        }, [data.buffer]);
+        }, { transfer: transferable });
 
     } else if (type === 'CANCEL') {
         if (url && tiffCache.has(url)) {
@@ -178,6 +180,7 @@ self.onmessage = async (e) => {
 
         self.postMessage({
             type: 'stats',
+            id,
             min,
             max,
             bands: image.getSamplesPerPixel()
