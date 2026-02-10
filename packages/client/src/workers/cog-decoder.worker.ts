@@ -22,9 +22,41 @@ self.onmessage = async (e) => {
         const tileWidth = image.getTileWidth();
         const tileHeight = image.getTileHeight();
         const samplesPerPixel = image.getSamplesPerPixel();
-        const origin = image.getOrigin();
-        const resolution = image.getResolution();
-        const bbox = image.getBoundingBox();
+        
+        // Safer metadata extraction
+        let origin;
+        try {
+            origin = image.getOrigin();
+        } catch (e) {
+            // Fallback: Try to get from bbox or transformation matrix
+            try {
+                const bbox = image.getBoundingBox();
+                origin = [bbox[0], bbox[3]]; // minX, maxY
+            } catch (bboxErr) {
+                 console.warn('Metadata extraction failed:', e);
+                 // Last resort: check raw tags or default
+                 origin = [0, 0];
+            }
+        }
+
+        let resolution;
+        try {
+            resolution = image.getResolution();
+        } catch (e) {
+            try {
+                const bbox = image.getBoundingBox();
+                resolution = [(bbox[2] - bbox[0]) / width, (bbox[3] - bbox[1]) / height];
+            } catch (bboxErr) {
+                resolution = [1, 1];
+            }
+        }
+
+        let bbox;
+        try {
+            bbox = image.getBoundingBox();
+        } catch(e) {
+            bbox = [0, 0, width, height];
+        }
         const geoKeys = image.getGeoKeys();
         
         // Get all overview resolutions
@@ -32,9 +64,16 @@ self.onmessage = async (e) => {
         const resolutions = [];
         for (let i = 0; i < imageCount; i++) {
             const img = await tiff.getImage(i);
-            // Assuming resolution[0] is x-res
-            const res = img.getResolution();
-            if (res) resolutions.push(res[0]);
+            const w = img.getWidth();
+            let res;
+            try {
+                const b = img.getBoundingBox();
+                res = (b[2] - b[0]) / w;
+            } catch (e) {
+                // Fallback to a sensible default or calculation based on top-level resolution
+                res = (resolution ? resolution[0] : 1) * Math.pow(2, i); 
+            }
+            resolutions.push(res);
         }
 
         self.postMessage({
@@ -111,16 +150,9 @@ self.onmessage = async (e) => {
 
     } else if (type === 'CANCEL') {
         if (url && tiffCache.has(url)) {
-            const tiff = tiffCache.get(url);
-            if (tiff) {
-                try { await tiff.close(); } catch(e) {}
-                tiffCache.delete(url);
-            }
+            tiffCache.delete(url);
         } else if (!url) {
             // Clear all
-            for (const t of tiffCache.values()) {
-                try { await t.close(); } catch(e) {}
-            }
             tiffCache.clear();
         }
         self.postMessage({ type: 'CANCELLED', id });
@@ -149,8 +181,25 @@ self.onmessage = async (e) => {
             }
         }
 
-        // Read the whole overview (it's small enough)
-        const rasters = await image.readRasters({ interleave: true });
+        // SAFETY: If the selected image is still too large (e.g. no overviews), 
+        // we must not read the whole thing. We'll read a sampled version.
+        const imgWidth = image.getWidth();
+        const imgHeight = image.getHeight();
+        let rasters;
+
+        if (imgWidth > 2048 || imgHeight > 2048) {
+            console.log(`Image too large for full stats (${imgWidth}x${imgHeight}), sampling...`);
+            // Read a 1024x1024 sampled version
+            rasters = await image.readRasters({
+                width: 1024,
+                height: 1024,
+                interleave: true
+            });
+        } else {
+            // Read the whole overview (it's small enough)
+            rasters = await image.readRasters({ interleave: true });
+        }
+        
         const data = rasters as any; // TypedArray
 
         // Calculate min/max

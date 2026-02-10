@@ -13,10 +13,14 @@
 
 import cron from 'node-cron';
 import { getEnabledSources, type DataSource } from './config';
+import { prepareImagePayload } from './processors/stac';
 
 console.log("Starting OSATI Multi-Source Crawler...");
 
+
 const API_URL = process.env.API_URL || 'http://localhost:3000';
+const MAX_CLOUD_COVER = 30; // %
+
 
 // 수집 통계
 interface HarvestStats {
@@ -65,61 +69,23 @@ async function harvestSource(source: DataSource): Promise<HarvestStats> {
 
     for (const item of items) {
       try {
-        // 에셋 URL 추출 (우선순위대로 시도)
-        const assetUrl = extractAssetUrl(item, source);
-        const thumbnailUrl = extractThumbnailUrl(item);
+        // 품질 필터링: 구름량 (eo:cloud_cover)
+        const cloudCover = item.properties?.['eo:cloud_cover'];
+        if (cloudCover !== undefined && cloudCover > MAX_CLOUD_COVER) {
+          console.log(`[${source.id}] Skipped (Quality: high cloud cover ${cloudCover}%) - ${item.id}`);
+          continue;
+        }
+
+        // 에셋 및 메타데이터 처리 (유효성 검사 포함)
+        const imagePayload = prepareImagePayload(item, source);
         
-        if (!assetUrl) {
+        if (!imagePayload) {
           console.log(`[${source.id}] No asset found for ${item.id}`);
           continue;
         }
 
-        // 이미지 메타데이터 구성
-        const imagePayload = {
-          url: assetUrl,
-          type: 'cog',
-          title: `${source.platform}: ${item.id}`,
-          thumbnail_url: thumbnailUrl,
-          metadata: {
-            // 기본 공간 정보
-            geometry: item.geometry,
-            bbox: item.bbox,
-            
-            // 시간 정보
-            datetime: item.properties?.datetime,
-            
-            // 플랫폼/센서 정보
-            platform: item.properties?.platform || source.platform,
-            instruments: item.properties?.instruments,
-            constellation: item.properties?.constellation,
-            
-            // 데이터 소스 정보
-            sourceId: source.id,
-            sourceName: source.name,
-            dataType: source.dataType,
-            resolution: source.resolution,
-            collection: source.collection,
-            
-            // 광학 이미지 전용
-            ...(source.dataType === 'optical' && {
-              cloudCover: item.properties?.['eo:cloud_cover'],
-              sunAzimuth: item.properties?.['view:sun_azimuth'],
-              sunElevation: item.properties?.['view:sun_elevation']
-            }),
-            
-            // SAR 이미지 전용
-            ...(source.dataType === 'sar' && {
-              polarization: item.properties?.['sar:polarizations'],
-              orbitState: item.properties?.['sat:orbit_state'],
-              relativeOrbit: item.properties?.['sat:relative_orbit']
-            }),
-            
-            // 원본 STAC 아이템 링크
-            stacItemUrl: item.links?.find((l: any) => l.rel === 'self')?.href
-          }
-        };
-
         const saveResponse = await fetch(`${API_URL}/images`, {
+
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(imagePayload)
@@ -150,51 +116,9 @@ async function harvestSource(source: DataSource): Promise<HarvestStats> {
 }
 
 /**
- * STAC 아이템에서 에셋 URL 추출
- */
-function extractAssetUrl(item: any, source: DataSource): string | null {
-  const assets = item.assets;
-  if (!assets) return null;
-
-  // 우선순위 키 목록
-  const keysToTry = [source.assetKey, ...(source.fallbackAssetKeys || [])];
-
-  for (const key of keysToTry) {
-    if (assets[key]?.href) {
-      return assets[key].href;
-    }
-  }
-
-  // 모든 키 실패 시, 첫 번째 사용 가능한 에셋 반환
-  const availableAssets = Object.keys(assets);
-  for (const key of availableAssets) {
-    if (assets[key]?.href && assets[key]?.type?.includes('tiff')) {
-      return assets[key].href;
-    }
-  }
-
-  return null;
-}
-
-/**
- * STAC 아이템에서 썸네일 URL 추출
- */
-function extractThumbnailUrl(item: any): string | undefined {
-  const assets = item.assets || {};
-  // Common keys for thumbnails
-  const keys = ['thumbnail', 'overview', 'preview', 'visual'];
-  
-  for (const key of keys) {
-    if (assets[key]?.href) {
-      return assets[key].href;
-    }
-  }
-  return undefined;
-}
-
-/**
  * 모든 활성화된 데이터 소스에서 수집
  */
+
 async function harvestAll(): Promise<void> {
   const sources = getEnabledSources();
   const startTime = Date.now();

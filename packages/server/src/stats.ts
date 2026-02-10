@@ -1,13 +1,56 @@
 import { Elysia, t } from 'elysia';
 import { DB } from './db';
+import { buildImageFilterQuery, FilterParams } from './utils/query-builder';
 
 export const stats = new Elysia({ prefix: '/stats' })
-  .get('/summary', ({ set }) => {
+  .get('/summary', ({ query, set }) => {
     // Prevent caching
     set.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate';
 
+    const startDate = query.start_date;
+    const endDate = query.end_date;
+    const maxCloudCover = query.max_cloud_cover !== undefined ? Number(query.max_cloud_cover) : undefined;
+    const source = query.source;
+    const seriesId = query.series_id;
+    const includeInvalid = query.include_invalid === 'true';
+    const bbox = query.bbox; // minLon,minLat,maxLon,maxLat
+    const point = query.point; // lon,lat
+
     // 1. Total Images - Count only valid images
-    const totalImages = (DB.query('SELECT count(*) as count FROM images WHERE is_valid = 1').get() as any).count;
+    const totalDatabaseImages = (DB.query('SELECT count(*) as count FROM images WHERE is_valid = 1').get() as any).count;
+
+    // Build filter parameters
+    const filterParams: FilterParams = {
+      startDate,
+      endDate,
+      maxCloudCover,
+      includeInvalid,
+      seriesId
+    };
+
+    if (source) {
+      filterParams.sources = source.split(',').map(s => s.trim()).filter(s => s);
+    }
+
+    if (point) {
+      const [lon, lat] = point.split(',').map(Number);
+      if (!isNaN(lon) && !isNaN(lat)) {
+        filterParams.point = { lat, lng: lon };
+      }
+    }
+
+    if (bbox) {
+      const parts = bbox.split(',').map(Number);
+      if (parts.length === 4 && !parts.some(isNaN)) {
+        filterParams.bbox = parts as [number, number, number, number];
+      }
+    }
+
+    // Build filtered count query using shared logic
+    const { whereClause, queryParams } = buildImageFilterQuery(filterParams);
+    const sql = `SELECT count(*) as count FROM images WHERE ${whereClause}`;
+
+    const totalImages = (DB.query(sql).get(...queryParams) as any).count;
 
 
     // 2. Today's Count
@@ -26,10 +69,22 @@ export const stats = new Elysia({ prefix: '/stats' })
 
     return {
       totalImages,
+      totalDatabaseImages,
       todayCount,
       bySource,
       recentActivity
     };
+  }, {
+    query: t.Object({
+      start_date: t.Optional(t.String()),
+      end_date: t.Optional(t.String()),
+      max_cloud_cover: t.Optional(t.Numeric()),
+      source: t.Optional(t.String()),
+      series_id: t.Optional(t.String()),
+      include_invalid: t.Optional(t.String()),
+      bbox: t.Optional(t.String()),
+      point: t.Optional(t.String())
+    })
   })
   .get('/distribution', ({ set }) => {
     // Prevent caching
@@ -44,6 +99,7 @@ export const stats = new Elysia({ prefix: '/stats' })
         json_extract(metadata, '$.geometry') as geometry,
         json_extract(metadata, '$.platform') as platform
       FROM images
+      WHERE is_valid = 1
       ORDER BY created_at DESC
     `).all() as any[];
 

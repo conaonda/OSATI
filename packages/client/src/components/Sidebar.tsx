@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Layers, Image as ImageIcon, Plus, RefreshCw, LogIn, LogOut, FolderHeart, LayoutDashboard, Download, Sun, Moon, Activity, Code, SearchX } from 'lucide-react';
+import { Layers, Image as ImageIcon, Plus, RefreshCw, LogIn, LogOut, FolderHeart, LayoutDashboard, Download, Sun, Moon, Activity, Code, SearchX, AlertCircle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import Skeleton from 'react-loading-skeleton';
@@ -56,9 +56,11 @@ export function Sidebar({
   const [images, setImages] = useState<Image[]>([]);
   const [newUrl, setNewUrl] = useState('');
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const { user, logout } = useAuth();
   const { theme, setTheme } = useTheme();
   const navigate = useNavigate();
+  const location = useLocation();
   const [filters, setFilters] = useState<FilterState>({});
   
   // Virtualization
@@ -82,6 +84,7 @@ export function Sidebar({
 
   const fetchImages = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
       const queryParams = new URLSearchParams({ limit: '50' });
       if (filters.q) queryParams.append('q', filters.q);
@@ -96,10 +99,12 @@ export function Sidebar({
       if (filters.bbox) queryParams.append('bbox', filters.bbox);
 
       const res = await fetch(`${API_URL}/images?${queryParams.toString()}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       setImages(data);
-    } catch (e) {
+    } catch (e: any) {
       console.error(e);
+      setError(e.message || 'network_error');
     } finally {
       setLoading(false);
     }
@@ -129,7 +134,7 @@ export function Sidebar({
       {/* Top Header Section */}
       <div className="p-4 border-b border-gray-200 dark:border-[#333] flex flex-col gap-3">
         <button 
-          onClick={() => navigate('/dashboard')}
+          onClick={() => navigate({ pathname: '/dashboard', search: location.search })}
           className="w-full py-2 bg-blue-600 hover:bg-blue-500 text-white rounded flex items-center justify-center gap-2 transition-colors font-medium text-sm"
         >
           <LayoutDashboard size={16} /> {t('dashboard')}
@@ -249,6 +254,20 @@ export function Sidebar({
                     </div>
                   </div>
                 ))
+              ) : error ? (
+                <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
+                  <div className="p-3 bg-red-100 dark:bg-red-900/20 rounded-full mb-3 text-red-500">
+                    <AlertCircle className="w-6 h-6" />
+                  </div>
+                  <p className="text-sm font-medium text-gray-900 dark:text-gray-100 mb-1">{t('error')}</p>
+                  <p className="text-xs text-red-500 dark:text-red-400 mb-4">{error}</p>
+                  <button 
+                    onClick={fetchImages}
+                    className="px-4 py-1.5 bg-gray-100 dark:bg-[#333] hover:bg-gray-200 dark:hover:bg-[#444] rounded text-xs transition-colors"
+                  >
+                    {t('retry')}
+                  </button>
+                </div>
               ) : images.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
                   <div className="p-3 bg-gray-100 dark:bg-[#333] rounded-full mb-3">

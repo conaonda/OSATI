@@ -2,9 +2,9 @@
 Write-Host "🚀 Starting OSATI Backend..." -ForegroundColor Cyan
 
 # 1. Automatic Backup before start
-if (Test-Path "..\..\backup.ps1") {
+if (Test-Path "backup.ps1") {
     Write-Host "📦 Creating safety backup..." -ForegroundColor Gray
-    powershell.exe -File "..\..\backup.ps1"
+    powershell.exe -File "backup.ps1"
 }
 
 # Ensure data directory exists

@@ -162,7 +162,7 @@ export function ImageDetailModal({ image, isOpen, onClose, onViewOnMap }: ImageD
               <div>
                 <h3 className="text-sm font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-4 flex items-center gap-2">
                   <History size={16} />
-                  {t('related_time_series') || 'Related Time-Series'}
+                  {t('related_time_series')}
                 </h3>
                 
                 <div className="flex gap-4 overflow-x-auto pb-2 custom-scrollbar">
@@ -181,7 +181,7 @@ export function ImageDetailModal({ image, isOpen, onClose, onViewOnMap }: ImageD
                                 <ImageThumbnail src={img.thumbnail_url} alt={img.title} className="w-full h-full" />
                             </div>
                             <div className="mt-1 text-[10px] text-gray-500 truncate group-hover/rel:text-blue-500 transition-colors">
-                                {new Date(img.created_at).toLocaleDateString()}
+                                {new Date(img.created_at).toLocaleDateString(t('locale') === 'ko' ? 'ko-KR' : 'en-US')}
                             </div>
                         </div>
                     ))

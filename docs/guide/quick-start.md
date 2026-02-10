@@ -89,7 +89,7 @@ Open 3 terminal windows/tabs:
 ## Troubleshooting
 
 -   **Port Conflicts**: Ensure ports `3000` (Backend) and `5173` (Frontend) are free.
--   **Database**: If you encounter database errors, delete `packages/server/osati.db` and restart the backend to recreate the schema.
+-   **Database**: If you encounter database errors, delete your database file (specified by `DB_PATH` in `.env`) and restart the backend to recreate the schema.
 
 ---
 

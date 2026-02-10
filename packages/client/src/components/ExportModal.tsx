@@ -87,7 +87,7 @@ export function ExportModal({ isOpen, onClose, type = 'image', id, name }: Expor
         <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-[#333]">
           <div className="flex items-center gap-2">
             <Download size={20} className="text-blue-400" />
-            <h2 className="text-lg font-bold text-gray-900 dark:text-white">{t('export_format') || 'Export Format'}</h2>
+            <h2 className="text-lg font-bold text-gray-900 dark:text-white">{t('export_format')}</h2>
           </div>
           <button 
             onClick={onClose}
@@ -99,7 +99,7 @@ export function ExportModal({ isOpen, onClose, type = 'image', id, name }: Expor
 
         <div className="p-4 space-y-3">
           <p className="text-gray-400 text-sm mb-4">
-            {t('select_export_format') || 'Select the format you want to export:'}
+            {t('select_export_format')}
           </p>
 
           {type === 'image' && (
@@ -116,8 +116,8 @@ export function ExportModal({ isOpen, onClose, type = 'image', id, name }: Expor
                 )}
               </div>
               <div className="text-left">
-                <div className="font-semibold text-gray-900 dark:text-white">{t('geotiff_image') || 'GeoTIFF Image'}</div>
-                <div className="text-sm text-gray-400">{t('geotiff_desc') || 'Original satellite imagery file'}</div>
+                <div className="font-semibold text-gray-900 dark:text-white">{t('geotiff_image')}</div>
+                <div className="text-sm text-gray-400">{t('geotiff_desc')}</div>
               </div>
             </button>
           )}
@@ -136,7 +136,7 @@ export function ExportModal({ isOpen, onClose, type = 'image', id, name }: Expor
             </div>
               <div className="text-left">
                 <div className="font-semibold text-gray-900 dark:text-white">{t('geojson')}</div>
-                <div className="text-sm text-gray-500 dark:text-gray-400">{t('geojson_desc') || 'Metadata with geometry'}</div>
+                <div className="text-sm text-gray-500 dark:text-gray-400">{t('geojson_desc')}</div>
               </div>
           </button>
 
@@ -154,7 +154,7 @@ export function ExportModal({ isOpen, onClose, type = 'image', id, name }: Expor
             </div>
               <div className="text-left">
                 <div className="font-semibold text-gray-900 dark:text-white">{t('csv')}</div>
-                <div className="text-sm text-gray-500 dark:text-gray-400">{t('csv_desc') || 'Spreadsheet-compatible format'}</div>
+                <div className="text-sm text-gray-500 dark:text-gray-400">{t('csv_desc')}</div>
               </div>
           </button>
         </div>
@@ -164,7 +164,7 @@ export function ExportModal({ isOpen, onClose, type = 'image', id, name }: Expor
             onClick={onClose}
             className="w-full py-2 text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors"
           >
-            {t('cancel') || 'Cancel'}
+            {t('cancel')}
           </button>
         </div>
       </div>

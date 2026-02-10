@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Image as ImageIcon, HardDrive, Activity, TrendingUp, AlertTriangle, ShieldCheck } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, Image as ImageIcon, HardDrive, Activity, TrendingUp, AlertTriangle, ShieldCheck, Filter } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
 import { DistributionMap } from '../components/DistributionMap';
 import { TimeSeriesChart } from '../components/TimeSeriesChart';
@@ -14,26 +14,74 @@ const COLORS = ['#2A9D8F', '#457B9D', '#E76F51', '#F4A261', '#E9C46A'];
 export function Dashboard() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [stats, setStats] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  // Extract filters from URL
+  const filters = {
+    start_date: searchParams.get('start_date'),
+    end_date: searchParams.get('end_date'),
+    max_cloud_cover: searchParams.get('max_cloud_cover'),
+    source: searchParams.get('source')
+  };
+
+  const hasFilters = Object.values(filters).some(val => val !== null);
 
   useEffect(() => {
-    fetch(`${API_URL}/stats/summary`)
-      .then(res => res.json())
+    const queryParams = new URLSearchParams();
+    if (filters.start_date) queryParams.append('start_date', filters.start_date);
+    if (filters.end_date) queryParams.append('end_date', filters.end_date);
+    if (filters.max_cloud_cover) queryParams.append('max_cloud_cover', filters.max_cloud_cover);
+    if (filters.source) queryParams.append('source', filters.source);
+
+    setLoading(true);
+    setError(null);
+    fetch(`${API_URL}/stats/summary?${queryParams.toString()}`)
+      .then(res => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
       .then(data => {
         setStats(data);
-        setLoading(false);
       })
-      .catch(console.error);
-  }, []);
+      .catch(e => {
+        console.error(e);
+        setError(e.message || 'Error loading stats');
+      })
+      .finally(() => {
+        setLoading(false);
+      });
+  }, [searchParams]); // Re-fetch when params change
 
   if (loading) return <div className="flex items-center justify-center h-screen bg-[#1a1a1a] text-white">{t('loading_dashboard')}</div>;
 
+  if (error) return (
+    <div className="flex flex-col items-center justify-center h-screen bg-[#1a1a1a] text-white p-4 text-center">
+      <AlertTriangle size={48} className="text-red-500 mb-4" />
+      <h2 className="text-xl font-bold mb-2">{t('error')}</h2>
+      <p className="text-gray-400 mb-6">{error}</p>
+      <button 
+        onClick={() => window.location.reload()}
+        className="px-6 py-2 bg-blue-600 hover:bg-blue-500 rounded font-bold transition-colors"
+      >
+        {t('retry')}
+      </button>
+    </div>
+  );
+
   // Transform data for charts
-  const sourceData = stats?.bySource ? Object.keys(stats.bySource).map(key => ({
-    name: key,
-    value: stats.bySource[key]
-  })) : [];
+  // Handle new API response format: bySource is likely { name: string, count: number }[] or object
+  const sourceData = Array.isArray(stats?.bySource) 
+    ? stats.bySource.map((item: any) => ({
+        name: item.name,
+        value: item.count
+      }))
+    : stats?.bySource ? Object.keys(stats.bySource).map(key => ({
+        name: key,
+        value: stats.bySource[key]
+      })) : [];
 
   const activityData = stats?.recentActivity ? [...stats.recentActivity].reverse().map((item: any) => ({
     date: new Date(item.timestamp).toLocaleDateString(),
@@ -55,17 +103,45 @@ export function Dashboard() {
           </div>
         </header>
 
+        {hasFilters && (
+          <div className="mb-6 p-4 bg-blue-50 dark:bg-blue-900/10 border border-blue-200 dark:border-blue-800 rounded-lg flex items-center gap-3">
+            <Filter size={20} className="text-blue-600 dark:text-blue-400" />
+            <div className="text-sm">
+              <span className="font-bold text-blue-800 dark:text-blue-300">Filters Applied:</span>
+              <span className="ml-2 text-blue-600 dark:text-blue-400">
+                {[
+                  filters.start_date && `Start: ${filters.start_date}`,
+                  filters.end_date && `End: ${filters.end_date}`,
+                  filters.max_cloud_cover && `Max Cloud: ${filters.max_cloud_cover}%`,
+                  filters.source && `Source: ${filters.source}`
+                ].filter(Boolean).join(' • ')}
+              </span>
+            </div>
+            <button 
+              onClick={() => navigate('/dashboard')} 
+              className="ml-auto text-xs bg-white dark:bg-black/20 hover:bg-gray-100 dark:hover:bg-black/40 px-3 py-1 rounded border border-blue-200 dark:border-blue-800 transition-colors"
+            >
+              Clear Filters
+            </button>
+          </div>
+        )}
+
         {/* 1. Stats Overview Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
           <div className="bg-white dark:bg-[#2a2a2a] p-6 rounded-xl border border-gray-200 dark:border-[#333] shadow-sm">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-gray-400 text-xs uppercase font-bold tracking-wider">{t('total_images')}</h3>
+              <h3 className="text-gray-400 text-xs uppercase font-bold tracking-wider">{hasFilters ? 'Filtered Images' : t('total_images')}</h3>
               <div className="p-2 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
                 <ImageIcon className="text-blue-500" size={20} />
               </div>
             </div>
-            <div className="text-4xl font-bold text-gray-900 dark:text-white">{stats?.totalImages?.toLocaleString()}</div>
-            <div className="text-xs text-gray-500 mt-2">{t('available_in_library')}</div>
+            <div className="flex items-end gap-2">
+              <div className="text-4xl font-bold text-gray-900 dark:text-white">{stats?.totalImages?.toLocaleString()}</div>
+              {hasFilters && stats?.totalDatabaseImages && (
+                <div className="text-sm text-gray-500 mb-1">/ {stats.totalDatabaseImages.toLocaleString()} total</div>
+              )}
+            </div>
+            <div className="text-xs text-gray-500 mt-2">{hasFilters ? 'Matching current filters' : t('available_in_library')}</div>
           </div>
 
           <div className="bg-white dark:bg-[#2a2a2a] p-6 rounded-xl border border-gray-200 dark:border-[#333] shadow-sm">
@@ -75,7 +151,7 @@ export function Dashboard() {
                 <Activity className="text-green-500" size={20} />
               </div>
             </div>
-            <div className="text-4xl font-bold text-gray-900 dark:text-white">{stats?.todayCount?.toLocaleString()}</div>
+            <div className="text-4xl font-bold text-gray-900 dark:text-white">{(stats?.todaysImages || stats?.todayCount || 0).toLocaleString()}</div>
             <div className="text-xs text-gray-500 mt-2">{t('new_assets_ingested')}</div>
           </div>
 
@@ -133,7 +209,7 @@ export function Dashboard() {
                     paddingAngle={8}
                     dataKey="value"
                   >
-                    {sourceData.map((_entry, index) => (
+                    {sourceData.map((_entry: { name: string; value: number }, index: number) => (
                       <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                     ))}
                   </Pie>

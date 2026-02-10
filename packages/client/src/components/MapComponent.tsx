@@ -629,6 +629,24 @@ export function MapComponent({
             zIndex: 100
         });
 
+        // Set initial style for renderSync
+        const { min, max } = calculatedStats || { min: 0, max: 255 };
+        const { bands } = vizParams;
+        const style = {
+            color: [
+                'case',
+                ['>', ['+', ['band', bands[0]], ['band', bands[1]], ['band', bands[2]]], 0],
+                ['array', 
+                    ['/', ['-', ['band', bands[0]], min], ['-', max, min]], 
+                    ['/', ['-', ['band', bands[1]], min], ['-', max, min]], 
+                    ['/', ['-', ['band', bands[2]], min], ['-', max, min]], 
+                    1
+                ],
+                ['array', 0, 0, 0, 0]
+            ],
+        };
+        newLayer.setStyle(style);
+
         newLayer.setOpacity(opacity);
         mapInstance.current?.addLayer(newLayer);
         setLayer(newLayer);
@@ -636,10 +654,9 @@ export function MapComponent({
 
     // Handle Analysis Mode or Comparison by falling back to Sync (for now)
     // To support analysis asynchronously, we would need to load both COGs in worker
-    if (analysisMode !== 'none' && cogUrlCompare) {
-        renderSync();
-        return;
-    }
+    // ALWAYS use renderSync for now (GeoTIFF handles reprojection automatically)
+    renderSync();
+    return;
 
     const renderAsync = async () => {
         setIsLoading(true);
@@ -734,6 +751,24 @@ export function MapComponent({
                 opacity: opacity
             });
 
+            // Set initial style for the layer
+            const { min, max } = calculatedStats || { min: 0, max: 255 };
+            const { bands } = vizParams;
+            const initialStyle = {
+                color: [
+                    'case',
+                    ['>', ['+', ['band', bands[0]], ['band', bands[1]], ['band', bands[2]]], 0],
+                    ['array', 
+                        ['/', ['-', ['band', bands[0]], min], ['-', max, min]], 
+                        ['/', ['-', ['band', bands[1]], min], ['-', max, min]], 
+                        ['/', ['-', ['band', bands[2]], min], ['-', max, min]], 
+                        1
+                    ],
+                    ['array', 0, 0, 0, 0]
+                ],
+            };
+            newLayer.setStyle(initialStyle);
+
             mapInstance.current.addLayer(newLayer);
             setLayer(newLayer);
             
@@ -743,21 +778,18 @@ export function MapComponent({
                  const mapProjection = mapInstance.current.getView().getProjection();
                  
                  let extentToFit = extent;
+                  // Transform extent to map projection if different
                   if (projection !== mapProjection.getCode()) {
-                    console.log(`Updating map view to match source projection: ${projection}`);
-                    const newView = new View({
-                        projection: projection,
-                        center: [0, 0], // Will be fitted below
-                        zoom: 2
-                    });
-                    mapInstance.current.setView(newView);
-                    
-                    try {
-                        extentToFit = extent; // Use raw extent in new projection
-                    } catch(e) { console.warn('Extent reset failed', e); }
+                     try {
+                         extentToFit = transformExtent(extent, projection, mapProjection.getCode());
+                     } catch(e) {
+                         console.warn('Extent transform failed:', e);
+                         // Fallback: keep original extent
+                         extentToFit = extent;
+                     }
                   }
                   
-                  mapInstance.current.getView().fit(extentToFit, { padding: [50, 50, 50, 50], duration: 500 });
+                 mapInstance.current.getView().fit(extentToFit, { padding: [50, 50, 50, 50], duration: 500 });
             }
             
             setIsLoading(false);

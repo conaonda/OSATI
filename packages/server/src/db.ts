@@ -1,9 +1,22 @@
 import { Database } from 'bun:sqlite';
 import path from 'path';
 import fs from 'fs';
+import { validateImageMetadata } from './utils/validation';
 
-const DB_PATH_RAW = process.env.DB_PATH || 'osati.db';
+const DB_PATH_RAW = process.env.DB_PATH;
+
+if (!DB_PATH_RAW) {
+    console.error('--------------------------------------------------');
+    console.error(`❌ DATABASE CONFIGURATION ERROR`);
+    console.error(`   - DB_PATH environment variable is NOT defined.`);
+    console.error(`   - To prevent accidental creation of an empty database,`);
+    console.error(`     OSATI now requires explicit path specification.`);
+    console.error('--------------------------------------------------');
+    process.exit(1);
+}
+
 const DB_PATH = path.resolve(process.cwd(), DB_PATH_RAW);
+
 
 console.log('--------------------------------------------------');
 console.log(`📡 DATABASE CONFIGURATION`);
@@ -128,31 +141,6 @@ export function initDB() {
     console.error('Migration [v0.6] Failed (is_public):', error);
   }
 
-  // v0.6.0: Create Statistics Views for Dashboard
-  try {
-    // View: Daily Uploads/Collection Trend
-    db.run(`
-      CREATE VIEW IF NOT EXISTS stats_daily_counts AS
-      SELECT 
-        date(created_at) as date, 
-        count(*) as count 
-      FROM images 
-      GROUP BY date(created_at)
-    `);
-
-    // View: Distribution by Satellite Platform
-    db.run(`
-      CREATE VIEW IF NOT EXISTS stats_by_platform AS
-      SELECT 
-        COALESCE(json_extract(metadata, '$.platform'), 'unknown') as platform, 
-        count(*) as count 
-      FROM images 
-      GROUP BY platform
-    `);
-    console.log('Migration [v0.6]: Statistics views verified.');
-  } catch (error) {
-    console.error('Migration [v0.6] Failed (views):', error);
-  }
 
   // v0.7.0: Add is_valid to images
   try {
@@ -163,9 +151,74 @@ export function initDB() {
       console.log('Migration [v0.7]: Adding is_valid column to images table...');
       db.run("ALTER TABLE images ADD COLUMN is_valid BOOLEAN DEFAULT 1");
     }
+
+    // v0.7.1: Run initial validation on existing images
+    const unvalidated = db.query("SELECT id, url, thumbnail_url, metadata FROM images WHERE last_validated_at IS NULL").all() as any[];
+    if (unvalidated.length > 0) {
+      console.log(`Migration [v0.7.1]: Validating ${unvalidated.length} existing images...`);
+      for (const img of unvalidated) {
+        const metadata = typeof img.metadata === 'string' ? JSON.parse(img.metadata) : img.metadata;
+        const result = validateImageMetadata(metadata, img.thumbnail_url, img.url);
+        
+        db.query("UPDATE images SET is_valid = $isValid, last_validated_at = CURRENT_TIMESTAMP WHERE id = $id")
+          .run({ 
+            $isValid: result.isValid ? 1 : 0, 
+            $id: img.id 
+          });
+      }
+      console.log(`Migration [v0.7.1]: Validation complete.`);
+    }
+
+    // v0.7.2: Force re-validation for invalid images (Relaxed thumbnailUrl rule)
+    const invalidImages = db.query("SELECT id, url, thumbnail_url, metadata FROM images WHERE is_valid = 0").all() as any[];
+    if (invalidImages.length > 0) {
+      console.log(`Migration [v0.7.2]: Re-validating ${invalidImages.length} invalid images...`);
+      for (const img of invalidImages) {
+        const metadata = typeof img.metadata === 'string' ? JSON.parse(img.metadata) : img.metadata;
+        const result = validateImageMetadata(metadata, img.thumbnail_url, img.url);
+        
+        db.query("UPDATE images SET is_valid = $isValid, last_validated_at = CURRENT_TIMESTAMP WHERE id = $id")
+          .run({ 
+            $isValid: result.isValid ? 1 : 0, 
+            $id: img.id 
+          });
+      }
+      console.log(`Migration [v0.7.2]: Re-validation complete.`);
+    }
   } catch (error) {
-    console.error('Migration [v0.7] Failed (is_valid):', error);
+    console.error('Migration [v0.7] Failed (is_valid/validation):', error);
   }
+
+  // v0.12.0: Create Statistics Views for Dashboard (depends on is_valid)
+  try {
+    // View: Daily Uploads/Collection Trend
+    db.run("DROP VIEW IF EXISTS stats_daily_counts");
+    db.run(`
+      CREATE VIEW stats_daily_counts AS
+      SELECT 
+        date(created_at) as date, 
+        count(*) as count 
+      FROM images 
+      WHERE is_valid = 1
+      GROUP BY date(created_at)
+    `);
+
+    // View: Distribution by Satellite Platform
+    db.run("DROP VIEW IF EXISTS stats_by_platform");
+    db.run(`
+      CREATE VIEW stats_by_platform AS
+      SELECT 
+        COALESCE(json_extract(metadata, '$.platform'), 'unknown') as platform, 
+        count(*) as count 
+      FROM images 
+        WHERE is_valid = 1
+      GROUP BY platform
+    `);
+    console.log('Migration [v0.12]: Statistics views updated.');
+  } catch (error) {
+    console.error('Migration [v0.12] Failed (views):', error);
+  }
+
 
   // v0.9.0: Ensure annotations table exists
   try {

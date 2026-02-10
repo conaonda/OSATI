@@ -21,20 +21,26 @@ export function MetadataPanel({ metadata }: MetadataPanelProps) {
       {/* Basic Info */}
       <section>
         <h3 className="text-gray-500 dark:text-gray-400 dark:text-gray-400 font-bold mb-3 flex items-center gap-2">
-          <Eye size={16} /> {t('basic_info') || 'Basic Information'}
+          <Eye size={16} /> {t('basic_info')}
         </h3>
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <div className="text-gray-500 dark:text-gray-400 text-xs">{t('source') || 'Source'}</div>
+            <div className="text-gray-500 dark:text-gray-400 text-xs">{t('source')}</div>
             <div className="font-medium">{metadata.sourceName || metadata.sourceId}</div>
           </div>
+          {metadata.platform && (
+            <div>
+              <div className="text-gray-500 dark:text-gray-400 text-xs">{t('sensor')}</div>
+              <div className="font-medium">{metadata.platform}</div>
+            </div>
+          )}
           <div>
-            <div className="text-gray-500 dark:text-gray-400 text-xs">{t('data_type') || 'Data Type'}</div>
-            <div className="font-medium capitalize">{metadata.dataType}</div>
+            <div className="text-gray-500 dark:text-gray-400 text-xs">{t('data_type')}</div>
+            <div className="font-medium capitalize">{t(metadata.dataType)}</div>
           </div>
           <div>
             <div className="text-gray-500 dark:text-gray-400 text-xs flex items-center gap-1">
-              <Ruler size={10} /> {t('resolution') || 'Resolution'}
+              <Ruler size={10} /> {t('resolution')}
             </div>
             <div className="font-medium">{formatResolution(metadata.resolution)}</div>
           </div>
@@ -44,10 +50,10 @@ export function MetadataPanel({ metadata }: MetadataPanelProps) {
       {/* Temporal */}
       <section>
         <h3 className="text-gray-500 dark:text-gray-400 dark:text-gray-400 font-bold mb-3 flex items-center gap-2">
-          <Calendar size={16} /> {t('temporal') || 'Temporal'}
+          <Calendar size={16} /> {t('temporal')}
         </h3>
         <div>
-          <div className="text-gray-500 dark:text-gray-400 text-xs">{t('acquisition_date') || 'Acquisition Date'}</div>
+          <div className="text-gray-500 dark:text-gray-400 text-xs">{t('acquisition_date')}</div>
           <div className="font-medium">{formatDateTime(metadata.datetime)}</div>
         </div>
       </section>
@@ -55,11 +61,11 @@ export function MetadataPanel({ metadata }: MetadataPanelProps) {
       {/* Spatial */}
       <section>
         <h3 className="text-gray-500 dark:text-gray-400 dark:text-gray-400 font-bold mb-3 flex items-center gap-2">
-          <Globe size={16} /> {t('spatial') || 'Spatial'}
+          <Globe size={16} /> {t('spatial')}
         </h3>
         <div className="space-y-2">
           <div>
-            <div className="text-gray-500 dark:text-gray-400 text-xs">{t('center_coordinates') || 'Center Coordinates'}</div>
+            <div className="text-gray-500 dark:text-gray-400 text-xs">{t('center_coordinates')}</div>
             {/* Calculate center from bbox roughly */}
             <div className="font-medium">
               {formatCoordinates([
@@ -69,7 +75,7 @@ export function MetadataPanel({ metadata }: MetadataPanelProps) {
             </div>
           </div>
           <div>
-            <div className="text-gray-500 dark:text-gray-400 text-xs">{t('bounding_box') || 'Bounding Box'}</div>
+            <div className="text-gray-500 dark:text-gray-400 text-xs">{t('bounding_box')}</div>
             <div className="font-mono text-xs text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-[#222] p-2 rounded mt-1">
               [{metadata.bbox.map(n => n.toFixed(4)).join(', ')}]
             </div>
@@ -82,21 +88,21 @@ export function MetadataPanel({ metadata }: MetadataPanelProps) {
       {metadata.dataType === 'optical' && (
         <section>
           <h3 className="text-green-400 font-bold mb-3 flex items-center gap-2">
-            <Sun size={16} /> {t('optical_properties') || 'Optical Properties'}
+            <Sun size={16} /> {t('optical_specific')}
           </h3>
           <div className="grid grid-cols-2 gap-4">
             <div>
               <div className="text-gray-500 dark:text-gray-400 text-xs flex items-center gap-1">
-                <Cloud size={10} /> {t('cloud_cover') || 'Cloud Cover'}
+                <Cloud size={10} /> {t('cloudCover')}
               </div>
               <div className="font-medium">{formatPercentage(metadata.cloudCover)}</div>
             </div>
             <div>
-              <div className="text-gray-500 dark:text-gray-400 text-xs">{t('sun_azimuth') || 'Sun Azimuth'}</div>
+              <div className="text-gray-500 dark:text-gray-400 text-xs">{t('azimuth')}</div>
               <div className="font-medium">{formatDegrees(metadata.sunAzimuth)}</div>
             </div>
             <div>
-              <div className="text-gray-500 dark:text-gray-400 text-xs">{t('sun_elevation') || 'Sun Elevation'}</div>
+              <div className="text-gray-500 dark:text-gray-400 text-xs">{t('elevation')}</div>
               <div className="font-medium">{formatDegrees(metadata.sunElevation)}</div>
             </div>
           </div>
@@ -107,24 +113,25 @@ export function MetadataPanel({ metadata }: MetadataPanelProps) {
       {metadata.dataType === 'sar' && (
         <section>
           <h3 className="text-purple-400 font-bold mb-3 flex items-center gap-2">
-            <Radio size={16} /> {t('sar_properties') || 'SAR Properties'}
+            <Radio size={16} /> {t('sar_specific')}
           </h3>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <div className="text-gray-500 dark:text-gray-400 text-xs">{t('polarization') || 'Polarization'}</div>
+              <div className="text-gray-500 dark:text-gray-400 text-xs">{t('polarization')}</div>
               <div className="font-medium">{metadata.polarization || '-'}</div>
             </div>
             <div>
-              <div className="text-gray-500 dark:text-gray-400 text-xs">{t('orbit_state') || 'Orbit State'}</div>
+              <div className="text-gray-500 dark:text-gray-400 text-xs">{t('orbit_state')}</div>
               <div className="font-medium">{metadata.orbitState || '-'}</div>
             </div>
             <div>
-              <div className="text-gray-500 dark:text-gray-400 text-xs">{t('relative_orbit') || 'Relative Orbit'}</div>
+              <div className="text-gray-500 dark:text-gray-400 text-xs">{t('orbit')}</div>
               <div className="font-medium">{metadata.relativeOrbit || '-'}</div>
             </div>
           </div>
         </section>
       )}
+
     </div>
   );
 }

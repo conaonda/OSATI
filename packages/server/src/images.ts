@@ -2,8 +2,12 @@ import { Elysia, t } from 'elysia';
 import { jwt } from '@elysiajs/jwt';
 import { DB } from './db';
 import { apiKeyAuth } from './middleware/apiKey';
+import { buildImageFilterQuery, FilterParams } from './utils/query-builder';
+import { validateImageMetadata } from './utils/validation';
+
 
 async function fetchRegionInfo(lon: number, lat: number) {
+
   try {
     // Nominatim Reverse Geocoding
     const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&zoom=5`, {
@@ -181,85 +185,38 @@ export const images = new Elysia({ prefix: '/images' })
     const bbox = query.bbox; // minLon,minLat,maxLon,maxLat
     const point = query.point; // lon,lat
     
-    // 동적 SQL 쿼리 구성
-    let sql = `SELECT * FROM images WHERE 1=1`;
-    const params: Record<string, any> = {};
+    // Build filter parameters
+    const filterParams: FilterParams = {
+      startDate,
+      endDate,
+      maxCloudCover,
+      includeInvalid,
+      seriesId
+    };
 
-    // 유효한 이미지만 조회 (관리자 제외)
-    if (!includeInvalid) {
-      sql += ` AND is_valid = 1`;
-    }
-
-    
-    // 날짜 범위 필터
-    if (startDate) {
-      sql += ` AND json_extract(metadata, '$.datetime') >= $start_date`;
-      params.$start_date = startDate;
-    }
-    if (endDate) {
-      // 종료일은 해당 날짜의 끝까지 포함
-      sql += ` AND json_extract(metadata, '$.datetime') <= $end_date`;
-      params.$end_date = endDate + 'T23:59:59Z';
-    }
-    
-    // 구름량 필터 (광학 이미지에만 적용)
-    if (maxCloudCover !== undefined) {
-      sql += ` AND (
-        json_extract(metadata, '$.cloudCover') IS NULL 
-        OR CAST(json_extract(metadata, '$.cloudCover') AS REAL) <= $max_cloud_cover
-      )`;
-      params.$max_cloud_cover = maxCloudCover;
-    }
-    
-    // 데이터 소스 필터 (콤마로 구분된 여러 소스 지원)
     if (source) {
-      const sources = source.split(',').map(s => s.trim()).filter(s => s);
-      if (sources.length > 0) {
-        const placeholders = sources.map((_, i) => `$source${i}`).join(',');
-        sql += ` AND json_extract(metadata, '$.sourceId') IN (${placeholders})`;
-        sources.forEach((s, i) => {
-          params[`$source${i}`] = s;
-      });
-      }
-    }
-    
-    // 시리즈 필터
-    if (seriesId) {
-      sql += ` AND series_id = $series_id`;
-      params.$series_id = seriesId;
+      filterParams.sources = source.split(',').map(s => s.trim()).filter(s => s);
     }
 
-    // 공간 쿼리: Point (lon,lat)
     if (point) {
       const [lon, lat] = point.split(',').map(Number);
       if (!isNaN(lon) && !isNaN(lat)) {
-        sql += ` AND CAST(json_extract(metadata, '$.bbox[0]') AS REAL) <= $lon 
-                 AND CAST(json_extract(metadata, '$.bbox[2]') AS REAL) >= $lon 
-                 AND CAST(json_extract(metadata, '$.bbox[1]') AS REAL) <= $lat 
-                 AND CAST(json_extract(metadata, '$.bbox[3]') AS REAL) >= $lat`;
-        params.$lon = lon;
-        params.$lat = lat;
+        filterParams.point = { lat, lng: lon };
       }
     }
 
-    // 공간 쿼리: BBOX (minLon,minLat,maxLon,maxLat)
     if (bbox) {
-      const [minLon, minLat, maxLon, maxLat] = bbox.split(',').map(Number);
-      if (![minLon, minLat, maxLon, maxLat].some(isNaN)) {
-        // Intersection check
-        sql += ` AND NOT (
-          CAST(json_extract(metadata, '$.bbox[2]') AS REAL) < $minLon OR 
-          CAST(json_extract(metadata, '$.bbox[0]') AS REAL) > $maxLon OR 
-          CAST(json_extract(metadata, '$.bbox[3]') AS REAL) < $minLat OR 
-          CAST(json_extract(metadata, '$.bbox[1]') AS REAL) > $maxLat
-        )`;
-        params.$minLon = minLon;
-        params.$minLat = minLat;
-        params.$maxLon = maxLon;
-        params.$maxLat = maxLat;
+      const parts = bbox.split(',').map(Number);
+      if (parts.length === 4 && !parts.some(isNaN)) {
+        filterParams.bbox = parts as [number, number, number, number];
       }
     }
-    
+
+    // Build dynamic SQL query using shared logic
+    const { whereClause, queryParams: filterQueryParams } = buildImageFilterQuery(filterParams);
+    let sql = `SELECT * FROM images WHERE ${whereClause}`;
+    const queryParams: any[] = [...filterQueryParams];
+
     // 정렬
     const validSortFields = ['datetime', 'cloudCover', 'created_at'];
     const safeSortBy = validSortFields.includes(sortBy) ? sortBy : 'created_at';
@@ -274,11 +231,11 @@ export const images = new Elysia({ prefix: '/images' })
     }
     
     // 페이지네이션
-    sql += ` LIMIT $limit OFFSET $offset`;
-    params.$limit = limit;
-    params.$offset = offset;
+    sql += ` LIMIT ? OFFSET ?`;
+    queryParams.push(limit, offset);
     
-    return DB.query(sql).all(params);
+    return DB.query(sql).all(...queryParams);
+
   }, {
     query: t.Object({
       limit: t.Optional(t.Numeric({ description: 'Number of items to return (default: 20)' })),
@@ -457,7 +414,7 @@ export const images = new Elysia({ prefix: '/images' })
 
   // POST /images - 이미지 추가
   .post('/', async ({ body, set }) => {
-    const { url, type, title, metadata: inputMetadata, thumbnail_url } = body;
+    const { url, type, title, metadata: inputMetadata, thumbnail_url, is_valid: inputIsValid } = body;
     let metadata = inputMetadata;
     
     // Validation
@@ -476,7 +433,14 @@ export const images = new Elysia({ prefix: '/images' })
       // 1. Compute Series ID
       const seriesId = computeSeriesId(metadata);
       
-      // 2. Task 3.3: Reverse Geocoding (if bbox present and region missing)
+      // 2. Run validation
+      let isValid = inputIsValid;
+      if (isValid === undefined) {
+        const validationResult = validateImageMetadata(metadata, thumbnail_url, url);
+        isValid = validationResult.isValid ? 1 : 0;
+      }
+
+      // 3. Task 3.3: Reverse Geocoding (if bbox present and region missing)
       if (metadata && metadata.bbox && !metadata.region) {
         const [minLon, minLat, maxLon, maxLat] = metadata.bbox;
         const centerLon = (minLon + maxLon) / 2;
@@ -489,15 +453,16 @@ export const images = new Elysia({ prefix: '/images' })
       }
 
       DB.query(`
-        INSERT INTO images (url, type, title, metadata, thumbnail_url, series_id) 
-        VALUES ($url, $type, $title, $metadata, $thumbnail_url, $series_id)
+        INSERT INTO images (url, type, title, metadata, thumbnail_url, series_id, is_valid, last_validated_at) 
+        VALUES ($url, $type, $title, $metadata, $thumbnail_url, $series_id, $is_valid, CURRENT_TIMESTAMP)
       `).run({ 
         $url: url, 
         $type: type, 
         $title: title || 'Untitled',
         $metadata: metadata ? JSON.stringify(metadata) : null,
         $thumbnail_url: thumbnail_url || null,
-        $series_id: seriesId
+        $series_id: seriesId,
+        $is_valid: isValid
       });
       
       return { success: true };
@@ -514,9 +479,11 @@ export const images = new Elysia({ prefix: '/images' })
       type: t.Union([t.Literal('cog'), t.Literal('stac')], { description: 'Type of asset (cog or stac)' }),
       title: t.Optional(t.String({ description: 'Title of the image' })),
       metadata: t.Optional(t.Any({ description: 'STAC-compliant metadata object' })),
-      thumbnail_url: t.Optional(t.String({ description: 'URL of the thumbnail' }))
+      thumbnail_url: t.Optional(t.String({ description: 'URL of the thumbnail' })),
+      is_valid: t.Optional(t.Numeric({ description: 'Validity flag (0=invalid, 1=valid)' }))
     }),
     detail: {
       description: 'Manually add a new satellite image to the database'
     }
   });
+

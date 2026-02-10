@@ -17,5 +17,6 @@
     "types": [
       "bun-types" // add Bun global
     ]
-  }
+  },
+  "include": ["src/**/*", "../server/src/utils/validation.ts"]
 }

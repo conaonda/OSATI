@@ -449,7 +449,7 @@ export const auth = new Elysia()
 | 변수명 | 필수 | 기본값 | 설명 |
 |--------|------|--------|------|
 | `JWT_SECRET` | 프로덕션 필수 | `dev_secret_do_not_use_in_prod` | JWT 서명 시크릿 |
-| `DB_PATH` | 선택 | `osati.db` | SQLite 데이터베이스 경로 |
+| `DB_PATH` | **필수** | - | SQLite 데이터베이스 경로 (미지정 시 서버 실행 불가) |
 
 ## 테스트 방법
 

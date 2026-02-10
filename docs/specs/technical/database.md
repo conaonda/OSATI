@@ -14,7 +14,10 @@ WAL(Write-Ahead Logging) 모드를 활성화하여 동시성 성능을 최적화
 ```typescript
 import { Database } from 'bun:sqlite';
 
-const DB_PATH = process.env.DB_PATH || 'osati.db';
+const DB_PATH = process.env.DB_PATH;
+if (!DB_PATH) {
+    throw new Error('DB_PATH environment variable is not defined.');
+}
 const db = new Database(DB_PATH);
 
 // WAL 모드 활성화
@@ -358,7 +361,7 @@ transaction(); // 원자적 실행
 
 | 변수명 | 필수 | 기본값 | 설명 |
 |--------|------|--------|------|
-| `DB_PATH` | 선택 | `osati.db` | SQLite 데이터베이스 파일 경로 |
+| `DB_PATH` | **필수** | - | SQLite 데이터베이스 파일 경로 (미지정 시 서버 실행 불가) |
 
 ## 마이그레이션
 
@@ -388,7 +391,7 @@ cp osati.db-shm osati.db-backup-shm  # SHM 파일이 있는 경우
 ```typescript
 import { Database } from 'bun:sqlite';
 
-const db = new Database('osati.db');
+const db = new Database(process.env.DB_PATH!);
 await db.backup('backup.db');
 ```
 
