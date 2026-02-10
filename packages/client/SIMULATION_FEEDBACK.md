@@ -1,6 +1,16 @@
 
 # 🧪 OSATI Simulation Feedback Report
-Generated at: 2026-02-10T15:37:06.254Z
+Generated at: 2026-02-10T15:45:13.923Z
+
+
+## 👤 Persona: Explorer (Korean)
+- **Status**: ✅ Success
+- **Performance**: 
+  - loadTime: 1569ms
+- **Feedback**:
+  - Map zoom interaction smooth.
+- **Errors**:
+  None
 
 
 ## 👤 Persona: Power User

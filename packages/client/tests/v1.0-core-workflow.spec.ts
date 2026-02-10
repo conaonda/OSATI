@@ -128,6 +128,7 @@ test.describe('Scenario 1: Authentication & Navigation', () => {
     });
 
     await page.goto('/dashboard');
+    await page.waitForLoadState('networkidle');
     
     // Verify dashboard loads
     await expect(page.locator('h1')).toBeVisible();
