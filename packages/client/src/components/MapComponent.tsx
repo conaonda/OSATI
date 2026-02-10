@@ -434,7 +434,7 @@ export function MapComponent({
 
   const [loadingProgress, setLoadingProgress] = useState(0);
   const workerRef = useRef<Worker | null>(null);
-  const pendingRequests = useRef<Map<string, { resolve: (data: any) => void, reject: (err: any) => void }>>(new Map());
+  const pendingRequests = useRef<globalThis.Map<string, { resolve: (data: any) => void, reject: (err: any) => void }>>(new globalThis.Map());
 
   // Initialize unified worker
   useEffect(() => {
@@ -515,23 +515,22 @@ export function MapComponent({
         loadStartTime.current = performance.now();
 
         try {
-            // 1. Get Stats (reuse existing worker logic)
-            // We use a specific ID for stats to track it
+            const timeoutPromise = new Promise((_, reject) => 
+                setTimeout(() => reject(new Error('Stats request timeout (30s)')), 30000)
+            );
+            
             const statsPromise = postWorkerMessage({ url: cogUrl, type: 'stats' });
             
-            // 2. Load Metadata (for Async Rendering)
-            // We fire this in parallel if we want, but for now let's sequence to ensure file is open
-            // Actually, 'stats' in worker opens the file too. 
-            // Let's modify worker to handle generic 'LOAD_COG' which returns metadata AND maybe stats?
-            // For now, let's keep stats separate as it iterates pixels.
-            
-            const stats = await statsPromise;
+            const stats = await Promise.race([statsPromise, timeoutPromise]);
             console.log('Worker stats received:', stats.min, stats.max);
             setCalculatedStats({ min: stats.min, max: stats.max });
 
         } catch (err: any) {
             console.warn('Worker stats failed, falling back to defaults:', err);
+            setErrorMsg(err.message || 'Failed to load image stats');
             setCalculatedStats({ min: 0, max: 65535 });
+        } finally {
+            setIsLoading(false);
         }
     };
 
@@ -556,6 +555,50 @@ export function MapComponent({
     }
 
     if (!calculatedStats) return;
+
+    // Define renderSync first (needed for fallback and analysis modes)
+    const renderSync = () => {
+         // Existing Logic for Sync Rendering
+        if (layerRef.current && mapInstance.current) {
+            mapInstance.current.removeLayer(layerRef.current);
+        }
+
+        const sources = [{ url: cogUrl }];
+        if (analysisMode === 'difference' && cogUrlCompare) {
+            sources.push({ url: cogUrlCompare });
+        }
+
+        const source = new GeoTIFF({
+            sources: sources as any,
+            normalize: false 
+        });
+
+        // ... existing loading handlers ...
+        const handleSourceChange = () => {
+             const state = source.getState();
+             if (state === 'ready' || state === 'error') {
+                 setIsLoading(false);
+                 if (state === 'error') setErrorMsg(t('failed_load_image'));
+             }
+        };
+        source.on('change', handleSourceChange);
+
+        const layer = new TileLayer({
+            source: source,
+            zIndex: 100
+        });
+
+        layerRef.current = layer;
+        layer.setOpacity(opacity);
+        mapInstance.current?.addLayer(layer);
+        
+        source.getView().then((viewConfig) => {
+             // ... existing fit logic ...
+             if (mapInstance.current && viewConfig.extent) {
+                 mapInstance.current.getView().fit(viewConfig.extent, { padding: [50, 50, 50, 50], duration: 500 });
+             }
+        });
+    };
 
     // Handle Analysis Mode or Comparison by falling back to Sync (for now)
     // To support analysis asynchronously, we would need to load both COGs in worker
@@ -676,49 +719,6 @@ export function MapComponent({
             console.warn('Async rendering failed, falling back to sync:', err);
             renderSync();
         }
-    };
-
-    const renderSync = () => {
-         // Existing Logic for Sync Rendering
-        if (layerRef.current && mapInstance.current) {
-            mapInstance.current.removeLayer(layerRef.current);
-        }
-
-        const sources = [{ url: cogUrl }];
-        if (analysisMode === 'difference' && cogUrlCompare) {
-            sources.push({ url: cogUrlCompare });
-        }
-
-        const source = new GeoTIFF({
-            sources: sources as any,
-            normalize: false 
-        });
-
-        // ... existing loading handlers ...
-        const handleSourceChange = () => {
-             const state = source.getState();
-             if (state === 'ready' || state === 'error') {
-                 setIsLoading(false);
-                 if (state === 'error') setErrorMsg(t('failed_load_image'));
-             }
-        };
-        source.on('change', handleSourceChange);
-
-        const layer = new TileLayer({
-            source: source,
-            zIndex: 100
-        });
-
-        layerRef.current = layer;
-        layer.setOpacity(opacity);
-        mapInstance.current?.addLayer(layer);
-        
-        source.getView().then((viewConfig) => {
-             // ... existing fit logic ...
-             if (mapInstance.current && viewConfig.extent) {
-                 mapInstance.current.getView().fit(viewConfig.extent, { padding: [50, 50, 50, 50], duration: 500 });
-             }
-        });
     };
 
     // Try Async First
