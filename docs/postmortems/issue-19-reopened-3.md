@@ -74,10 +74,14 @@ Issue #19는 v0.8.0, v1.1.0에서 2회 종료 후 재오픈되었으며, v1.1.0 
 - [ ] 사용자에게 Scope Clarification 요청 (Option A/B/C 선택)
 
 ### 12시간 내 (2026-02-11 22:43까지)
-- [ ] 사용자 선택에 따른 조치 실행
-  - Option A: 메타데이터 검증으로 충분 → 별도 feature request 생성 후 종료
-  - Option B: 콘텐츠 품질 필터링 v1.2+에서 구현 → v1.2 implementation plan 업데이트
-  - Option C: 하이브리드 접근 → Phase 분할 계획 수립
+- [x] **사용자 선택 완료** (2026-02-10 23:24) - Option C (하이브리드 접근) 선택
+- [x] **구현 계획 수립 완료** (2026-02-11)
+  - v1.2 Phase 1: STAC 메타데이터 기반 기본 품질 필터링 (1주)
+  - v1.3 Phase 2: 경량 YOLO 워커 기반 고급 콘텐츠 분석
+- [x] **v1.2 implementation plan 업데이트** (Phase 0 - #19 상세화)
+- [x] **v1.3 ROADMAP 업데이트** (영상 품질 자동 분석 P0 추가)
+- [x] **Issue #19 종료** (https://github.com/conaonda/OSATI/issues/19)
+- [x] **릴리스 차단 해제** - v1.2 진행 가능
 
 ---
 
@@ -113,10 +117,11 @@ Issue #19는 v0.8.0, v1.1.0에서 2회 종료 후 재오픈되었으며, v1.1.0 
 - **투명성 확보**: 14:09 댓글의 상세 증거 제공 방식(commit, 테스트 보고서, 검증 방법)은 모범 사례
 - **가이드라인 문서화**: Section 3.7 작성으로 향후 재오픈 이슈에 대한 명확한 프로토콜 확립
 - **재조사 수행**: v1.1.0 완료 후 reopened issues에 대한 체계적 분석 실시
+- **사용자 구현 제안 수용**: YOLO 모델 활용, 경량성 우선 등 실용적 제안 반영
 
 ### Problem (문제점)
 - **사후적 프로토콜 수립**: 1차 재오픈(2026-02-08) 시점에 즉시 가이드라인을 작성했어야 함
-- **부분적 댓글 검토**: 재오픈 직후 댓글만 보고 이후 추가 컨텍스트를 놓침
+- **부분적 댓글 검토**: 재오픈 직후 댓글만 보고 이후 추가 컨텍스트를 놓침 (14:50 Communication Gap)
 - **용어 명확화 부족**: "유효한 영상"이 메타데이터 vs. 콘텐츠 품질 중 무엇을 의미하는지 사전에 확인하지 않음
 
 ### Try (다음에 시도할 것)
@@ -130,15 +135,42 @@ Issue #19는 v0.8.0, v1.1.0에서 2회 종료 후 재오픈되었으며, v1.1.0 
 
 - [x] Investigation report 업데이트 (Dual classification 반영)
 - [x] Guideline Section 3.7.2 업데이트 (재오픈 후 댓글 검토 사례 추가)
-- [ ] 사용자 Scope Clarification 응답 대기 (Option A/B/C)
-- [ ] v1.2 implementation plan 업데이트 (사용자 선택에 따라)
+- [x] 사용자 Scope Clarification 응답 (Option C 선택 완료)
+- [x] v1.2 implementation plan 업데이트 (Phase 1: 기본 품질 지표)
+- [x] v1.3 ROADMAP 업데이트 (Phase 2: 경량 YOLO 워커 P0 추가)
+- [x] Issue #19 종료 (https://github.com/conaonda/OSATI/issues/19)
+- [x] 릴리스 차단 해제 (v1.2 진행 가능)
 - [ ] 이슈 템플릿 개선 PR 생성 (Expected Behavior, Acceptance Criteria, 용어 정의 섹션 추가)
 - [ ] reopened 라벨 자동화 스크립트 작성 (GitHub Actions)
 - [ ] 포스트모템 리뷰 및 팀 공유
 
 ---
 
+## 9. 최종 해결 방안 (Final Resolution)
+
+### 선택된 Option
+**Option C (하이브리드 접근)** - 2026-02-10 23:24 사용자 결정
+
+### Phase 1 (v1.2): 기본 품질 지표
+- STAC 메타데이터 활용 (`cloud_cover`, `data_coverage`)
+- UI 필터링 및 품질 배지 표시
+- 예상 기간: **1주**
+
+### Phase 2 (v1.3): 고급 콘텐츠 분석
+- 경량 YOLO 모델 기반 품질 측정 워커
+- COG 피라미드 최소 해상도 분석 (성능 최적화)
+- CPU-only, 경량성 우선 설계
+- 아키텍처: Crawler → DB → Quality Worker (async) → DB update
+
+### 사용자 제안 반영
+> "cog 영상에 포함되어있는 최소 크기의 피라미드 영상을 가지고 경량의 yolo 모델을 사용하면(gpu 없이 cpu만으로도 가능할 것으로 예상) 충분히 가능할 것"
+
+✅ 모든 제안사항 Phase 2 설계에 반영 완료
+
+---
+
 **작성일**: 2026-02-11  
+**업데이트**: 2026-02-11 (최종 해결 방안 추가)  
 **작성자**: Development Team  
 **검토자**: Project Lead (To be assigned)  
 **참조 문서**:
