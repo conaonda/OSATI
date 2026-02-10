@@ -2,8 +2,8 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import CogDecoderWorker from '../workers/cog-decoder.worker?worker';
 import Map from 'ol/Map';
 import View from 'ol/View';
-import TileLayer from 'ol/layer/WebGLTile';
-import OLTileLayer from 'ol/layer/Tile';
+import WebGLTileLayer from 'ol/layer/WebGLTile';
+import TileLayer from 'ol/layer/Tile';
 import VectorLayer from 'ol/layer/Vector';
 import VectorSource from 'ol/source/Vector';
 import Cluster from 'ol/source/Cluster';
@@ -23,7 +23,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
 import proj4 from 'proj4';
 import { register } from 'ol/proj/proj4';
-import { transformExtent } from 'ol/proj';
+import { transformExtent, get as getProj } from 'ol/proj';
 import { setEPSGLookup } from 'ol/proj/proj4';
 
 
@@ -85,9 +85,10 @@ export function MapComponent({
   const mapRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<Map | null>(null);
   const mapInstance = useRef<Map | null>(null);
-  const layerRef = useRef<TileLayer | null>(null);
-  const compareLayerRef = useRef<TileLayer | null>(null);
-  const baseLayerRef = useRef<OLTileLayer<OSM | XYZ> | null>(null);
+  const [layer, setLayer] = useState<WebGLTileLayer | null>(null);
+  const [compareLayer, setCompareLayer] = useState<WebGLTileLayer | null>(null);
+  const baseLayerRef = useRef<TileLayer<OSM | XYZ> | null>(null);
+
   const vectorSourceRef = useRef<VectorSource | null>(null);
   const annotationsSourceRef = useRef<VectorSource | null>(null);
 
@@ -249,7 +250,7 @@ export function MapComponent({
     };
 
     // Base Layer - use standard TileLayer for stability with OSM/XYZ
-    const baseLayer = new OLTileLayer({ source: getInitialSource() });
+    const baseLayer = new TileLayer({ source: getInitialSource() });
     baseLayerRef.current = baseLayer;
 
     const map = new Map({
@@ -550,20 +551,22 @@ export function MapComponent({
   // Handle COG Layer updates (Overlay)
   useEffect(() => {
     if (!mapInstance.current || !cogUrl) {
-        if (layerRef.current && mapInstance.current) {
-            mapInstance.current.removeLayer(layerRef.current);
-            layerRef.current = null;
+        if (layer && mapInstance.current) {
+            mapInstance.current.removeLayer(layer);
+            setLayer(null);
         }
         return;
     }
 
-    if (!calculatedStats) return;
+    // REMOVED: if (!calculatedStats) return; 
+    // We now allow rendering with default stats if calculated ones aren't ready yet.
+    // const stats = calculatedStats || { min: 0, max: 255 };
 
     // Define renderSync first (needed for fallback and analysis modes)
-    const renderSync = () => {
+    const renderSync = async () => {
          // Existing Logic for Sync Rendering
-        if (layerRef.current && mapInstance.current) {
-            mapInstance.current.removeLayer(layerRef.current);
+        if (layer && mapInstance.current) {
+            mapInstance.current.removeLayer(layer);
         }
 
         const sources = [{ url: cogUrl }];
@@ -571,36 +574,64 @@ export function MapComponent({
             sources.push({ url: cogUrlCompare });
         }
 
+        // Before creating the source, try to ensure we have the projection registered
+        // if we can guess it from the URL or metadata (though metadata might be missing here)
+        // If renderAsync failed, we might still have some info.
+        
         const source = new GeoTIFF({
             sources: sources as any,
             normalize: false 
         });
 
-        // ... existing loading handlers ...
+        // Handle source readiness to zoom to extent
         const handleSourceChange = () => {
              const state = source.getState();
-             if (state === 'ready' || state === 'error') {
+             if (state === 'ready') {
                  setIsLoading(false);
-                 if (state === 'error') setErrorMsg(t('failed_load_image'));
+                 source.getView().then((viewConfig) => {
+                    if (!mapInstance.current || !viewConfig.extent) return;
+                    
+                    const sourceProjection = viewConfig.projection;
+                    const mapProjection = mapInstance.current.getView().getProjection();
+                    
+                    let extentToFit = viewConfig.extent;
+                    
+                    // Crucial: If OpenLayers found a projection but it's not registered in proj4,
+                    // we might need to handle it. Usually ol-geotiff handles it if it's common.
+                    // But if it fails to fit, we might need transformExtent.
+                    const sourceProj = sourceProjection ? getProj(sourceProjection) : null;
+                    if (sourceProj && sourceProj.getCode() !== mapProjection.getCode()) {
+                        try {
+                            extentToFit = transformExtent(
+                                viewConfig.extent,
+                                sourceProjection,
+                                mapProjection
+                            );
+                        } catch (e) {
+                            console.warn('Sync transform failed', e);
+                        }
+                    }
+
+                    mapInstance.current.getView().fit(extentToFit, { 
+                        padding: [50, 50, 50, 50],
+                        duration: 500
+                    });
+                 });
+             } else if (state === 'error') {
+                 setIsLoading(false);
+                 setErrorMsg(t('failed_load_image'));
              }
         };
         source.on('change', handleSourceChange);
 
-        const layer = new TileLayer({
+        const newLayer = new WebGLTileLayer({
             source: source,
             zIndex: 100
         });
 
-        layerRef.current = layer;
-        layer.setOpacity(opacity);
-        mapInstance.current?.addLayer(layer);
-        
-        source.getView().then((viewConfig) => {
-             // ... existing fit logic ...
-             if (mapInstance.current && viewConfig.extent) {
-                 mapInstance.current.getView().fit(viewConfig.extent, { padding: [50, 50, 50, 50], duration: 500 });
-             }
-        });
+        newLayer.setOpacity(opacity);
+        mapInstance.current?.addLayer(newLayer);
+        setLayer(newLayer);
     };
 
     // Handle Analysis Mode or Comparison by falling back to Sync (for now)
@@ -611,6 +642,8 @@ export function MapComponent({
     }
 
     const renderAsync = async () => {
+        setIsLoading(true);
+        setErrorMsg(null);
         try {
             // Request Metadata from worker
             const metadata = await postWorkerMessage({ type: 'LOAD_COG', url: cogUrl });
@@ -618,8 +651,8 @@ export function MapComponent({
             if (!mapInstance.current) return;
 
             // Remove existing layer
-            if (layerRef.current) {
-                mapInstance.current.removeLayer(layerRef.current);
+            if (layer) {
+                mapInstance.current.removeLayer(layer);
             }
 
             // Detect EPSG from GeoKeys if possible (Simplified)
@@ -631,13 +664,16 @@ export function MapComponent({
                      projection = `EPSG:${epsg}`;
                      // Ensure projection is defined in proj4
                      if (!proj4.defs(projection)) {
-                         // Attempt lookup? Or fallback
-                         console.log(`Unknown projection ${projection}, attempting dynamic lookup...`);
-                         // We can't await here easily inside the render flow without blocking
-                         // So we might rely on the existing setEPSGLookup mechanism if it triggered earlier
-                         // For now, let's assume if it's not 3857/4326, we fallback to sync
-                         if (projection !== 'EPSG:3857' && projection !== 'EPSG:4326') {
-                             throw new Error('Unsupported projection for async render');
+                         console.log(`Unknown projection ${projection}, fetching definition...`);
+                         try {
+                             const response = await fetch(`https://epsg.io/${epsg}.proj4`);
+                             if (response.ok) {
+                                 const def = await response.text();
+                                 proj4.defs(projection, def);
+                                 register(proj4);
+                             }
+                         } catch (e) {
+                             console.warn('Failed to fetch projection definition', e);
                          }
                      }
                  }
@@ -692,14 +728,14 @@ export function MapComponent({
                  setLoadingProgress(0);
             });
 
-            const layer = new TileLayer({
+            const newLayer = new WebGLTileLayer({
                 source: source,
                 zIndex: 100,
                 opacity: opacity
             });
 
-            layerRef.current = layer;
-            mapInstance.current.addLayer(layer);
+            mapInstance.current.addLayer(newLayer);
+            setLayer(newLayer);
             
             // Zoom to extent
             if (metadata.bbox) {
@@ -707,13 +743,21 @@ export function MapComponent({
                  const mapProjection = mapInstance.current.getView().getProjection();
                  
                  let extentToFit = extent;
-                 if (projection !== mapProjection.getCode()) {
+                  if (projection !== mapProjection.getCode()) {
+                    console.log(`Updating map view to match source projection: ${projection}`);
+                    const newView = new View({
+                        projection: projection,
+                        center: [0, 0], // Will be fitted below
+                        zoom: 2
+                    });
+                    mapInstance.current.setView(newView);
+                    
                     try {
-                        extentToFit = transformExtent(extent, projection, mapProjection);
-                    } catch(e) { console.warn('Transform failed', e); }
-                 }
-                 
-                 mapInstance.current.getView().fit(extentToFit, { padding: [50, 50, 50, 50], duration: 500 });
+                        extentToFit = extent; // Use raw extent in new projection
+                    } catch(e) { console.warn('Extent reset failed', e); }
+                  }
+                  
+                  mapInstance.current.getView().fit(extentToFit, { padding: [50, 50, 50, 50], duration: 500 });
             }
             
             setIsLoading(false);
@@ -727,7 +771,7 @@ export function MapComponent({
     // Try Async First
     renderAsync();
 
-  }, [cogUrl, calculatedStats, postWorkerMessage, analysisMode, cogUrlCompare, opacity, t]);
+  }, [cogUrl, postWorkerMessage, analysisMode, cogUrlCompare]); // Removed opacity, t and calculatedStats to prevent unnecessary layer recreations
 
   // Helper for normalizing band values based on calculated stats
   const normalize = (bandIndex: number, min: number, max: number) => {
@@ -736,21 +780,21 @@ export function MapComponent({
 
   // Update Opacity
   useEffect(() => {
-    if (layerRef.current) {
-      layerRef.current.setOpacity(opacity);
+    if (layer) {
+      layer.setOpacity(opacity);
     }
-    if (compareLayerRef.current) {
-        compareLayerRef.current.setOpacity(opacity);
+    if (compareLayer) {
+        compareLayer.setOpacity(opacity);
     }
-  }, [opacity]);
+  }, [opacity, layer, compareLayer]);
 
 
   // Handle Comparison Layer (Swipe)
   useEffect(() => {
     if (!mapInstance.current || analysisMode !== 'swipe' || !cogUrlCompare) {
-      if (compareLayerRef.current && mapInstance.current) {
-        mapInstance.current.removeLayer(compareLayerRef.current);
-        compareLayerRef.current = null;
+      if (compareLayer && mapInstance.current) {
+        mapInstance.current.removeLayer(compareLayer);
+        setCompareLayer(null);
       }
       return;
     }
@@ -762,24 +806,21 @@ export function MapComponent({
       normalize: true
     });
 
-    const layer = new TileLayer({
+    const newLayer = new WebGLTileLayer({
       source: source,
       zIndex: 101 // Slightly above main COG
     });
 
-    compareLayerRef.current = layer;
-    mapInstance.current.addLayer(layer);
+    mapInstance.current.addLayer(newLayer);
+    setCompareLayer(newLayer);
 
-  }, [cogUrlCompare, analysisMode]);
+  }, [cogUrlCompare, analysisMode]); // compareLayer omitted to avoid loop
 
   // Handle Swipe Interaction (Visual clipping)
   useEffect(() => {
-    if (!mapInstance.current || !layerRef.current || analysisMode !== 'swipe' || !compareLayerRef.current) {
+    if (!mapInstance.current || !layer || analysisMode !== 'swipe' || !compareLayer) {
         return;
     }
-
-    const layer = layerRef.current;
-    const compareLayer = compareLayerRef.current;
 
     const onPrerender = (event: any) => {
         const gl = event.context;
@@ -830,13 +871,16 @@ export function MapComponent({
         compareLayer.un('postrender', onPostrender);
     };
 
-  }, [analysisMode, cogUrl, cogUrlCompare]);
+  }, [analysisMode, cogUrl, cogUrlCompare, layer, compareLayer]);
 
   // Handle Visualization / Analysis Style Updates
   useEffect(() => {
-    if (!layerRef.current || !calculatedStats) return;
+    if (!layer) return;
 
-    const { min, max } = calculatedStats;
+    // Use calculated stats or fall back to defaults (0-255 or 0-65535 based on common COG types)
+    // Most Sentinel/Landsat COGs are 16-bit, but TCI (True Color) is 8-bit.
+    // Defaulting to 0-255 for now as a safe visual fallback.
+    const { min, max } = calculatedStats || { min: 0, max: 255 };
     let style;
 
     if (analysisMode === 'ndvi') {
@@ -899,8 +943,9 @@ export function MapComponent({
       };
     }
     
-    layerRef.current.setStyle(style);
-  }, [vizParams, cogUrl, analysisMode, cogUrlCompare, calculatedStats]);
+    layer.setStyle(style);
+  }, [vizParams, cogUrl, analysisMode, cogUrlCompare, calculatedStats, layer]);
+
 
 
 
