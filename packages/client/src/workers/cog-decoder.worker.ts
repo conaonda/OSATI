@@ -178,13 +178,7 @@ self.onmessage = async (e) => {
             else { min = min * 0.9; max = max * 1.1; }
         }
 
-        self.postMessage({
-            type: 'stats',
-            id,
-            min,
-            max,
-            bands: image.getSamplesPerPixel()
-        });
+        self.postMessage({ type: 'stats', id, min, max, bands: image.getSamplesPerPixel() });
     }
 
   } catch (error: any) {

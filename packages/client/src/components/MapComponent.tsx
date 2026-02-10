@@ -515,13 +515,16 @@ export function MapComponent({
         loadStartTime.current = performance.now();
 
         try {
-            const timeoutPromise = new Promise((_, reject) => 
-                setTimeout(() => reject(new Error('Stats request timeout (30s)')), 30000)
-            );
+            let timeoutId: any;
+            const timeoutPromise = new Promise((_, reject) => {
+                timeoutId = setTimeout(() => reject(new Error('Stats request timeout (30s)')), 30000);
+            });
             
             const statsPromise = postWorkerMessage({ url: cogUrl, type: 'stats' });
             
             const stats = await Promise.race([statsPromise, timeoutPromise]);
+            clearTimeout(timeoutId);
+
             console.log('Worker stats received:', stats.min, stats.max);
             setCalculatedStats({ min: stats.min, max: stats.max });
 
