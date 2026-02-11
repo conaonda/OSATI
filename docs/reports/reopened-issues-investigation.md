@@ -32,12 +32,28 @@ This report analyzes three issues (#12, #19, #24) that were initially closed in 
 ## Issue #24 Analysis
 **Title**: cog 영상 가시화 비동기 처리
 - **Timeline**: 
-  - 13:43: Initial fix comment (v1.1.0-resolved-issue-24)
-  - 13:54: Reopened by owner
-  - 15:46: Final closure after performance optimization
+  - 2026-02-10 13:43: Initial fix comment (v1.1.0-resolved-issue-24) - Web Worker 도입
+  - 2026-02-10 13:54: **Reopened by owner** (11분 후)
+  - 2026-02-10 15:46: Closed (v1.1.0) - 성능 최적화 언급
+  - 2026-02-11: **재조사** (Explore + Librarian + Oracle)
+  - 2026-02-11: Oracle 진단 - renderAsync 비활성화 발견
 - **Reopen Comment**: "cog 영상의 타일이 로딩되는 동안 배경지도의 로딩이 지연되고 지도의 조작에 대항 반응이 현저히 떨어짐"
-- **Root Cause (Classification)**: **Incomplete Fix**
-  - Although asynchronous processing was implemented (likely using Web Workers), the UI responsiveness issues persisted. This indicates the initial fix did not fully address the performance bottleneck during tile rendering and network I/O.
+- **Root Cause (Classification)**: **Incomplete Fix (renderAsync 비활성화)**
+  - Web Worker는 **구현되었으나 실제로는 사용되지 않음** (Oracle 발견)
+  - `MapComponent.tsx`에 `renderSync(); return;` 라인이 하드코딩되어 async 경로 차단
+  - 모든 COG 처리가 메인 스레드에서 동기 실행 → UI 블로킹 지속
+  - Reprojection 문제로 인한 임시 조치가 복구되지 않고 릴리스됨
+  - **교훈**: "구현 존재 ≠ 실제 작동". Runtime 검증 필수.
+- **이슈 관리 사례** (How Issue Was Managed):
+  - **Multi-Agent Investigation**: Explore (코드 분석) + Librarian (Best practices) + **Oracle (아키텍처 진단)**
+  - **Oracle 컨설팅**: 복잡한 성능 문제에 대해 아키텍처 전문가 에이전트 투입 (Session: ses_3b5faedd4ffejrI4HDjKq1uFjv)
+  - **Critical Discovery**: Code review로는 발견 어려운 "비활성화된 코드" 패턴을 Oracle이 식별
+  - **권장사항 도출**: Option C+ (Phased) - renderAsync 활성화 + Worker Pool
+  - **성능 목표 명확화**: 메인 스레드 CPU 90% 감소, 60fps 달성
+- **상세 조사 보고서**: `docs/reports/issue-24-investigation.md`
+  - Oracle 진단 전체 내용
+  - 5 Whys 근본 원인 분석
+  - 예상 성능 개선 데이터
 
 ---
 
